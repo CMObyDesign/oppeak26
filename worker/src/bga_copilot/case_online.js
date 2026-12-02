@@ -63,7 +63,8 @@ export function lookupFacts(contact, hints) {
     state: hints.state || str(c.state, 40),
     owner: hints.owner || str(owner, 120),
     // The business address, for property and lien records.
-    address: hints.address || [str(c.address1, 120), str(c.postalCode, 12)].filter(Boolean).join(" "),
+    // (HighLevel's address can be the owner's home for a small business; it goes through the same check.)
+    address: hints.address || noIds([str(c.address1, 120), str(c.postalCode, 12)].filter(Boolean).join(" ")),
     industry: hints.industry,
   };
 }
@@ -205,10 +206,13 @@ export function finalText(blocks) {
 const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 const PHONE = /(?:\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g;
 const STREET = /\b\d{1,6}\s+(?:[NSEW]\.?\s+)?(?:[A-Za-z0-9.'-]+\s+){0,4}(?:St|Street|Ave|Avenue|Rd|Road|Dr|Drive|Ln|Lane|Blvd|Boulevard|Ct|Court|Way|Pl|Place|Pkwy|Parkway|Hwy|Highway|Cir|Circle|Trl|Trail|Ter|Terrace)\b\.?(?:,?\s+(?:Apt|Suite|Ste|Unit|#)\.?\s*[A-Za-z0-9-]+)?/gi;
-export const scrub = (t, keepAddress = false) => {
-  const out = redact(String(t)).replace(EMAIL, "[email removed]").replace(PHONE, "[phone removed]");
-  return keepAddress ? out : out.replace(STREET, "[address removed]");
-};
+// Property and filing readings keep their addresses and record numbers (parcel, instrument, filing): only SSNs
+// and emails come out of those.
+const SSN_ONLY = (t) => String(t).replace(/\b\d{3}-\d{2}-\d{4}\b/g, "[ID removed]").replace(/\b\d{3} \d{2} \d{4}\b/g, "[ID removed]");
+export const scrub = (t, keepRecord = false) =>
+  keepRecord
+    ? SSN_ONLY(t).replace(EMAIL, "[email removed]")
+    : redact(String(t)).replace(EMAIL, "[email removed]").replace(PHONE, "[phone removed]").replace(STREET, "[address removed]");
 
 const squash = (s) => String(s).toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, " ").trim();
 
@@ -236,7 +240,7 @@ export function parseOnlineReply(text, pages) {
     if (!facts.length) continue;
     readings.push({
       kind,
-      title: scrub(str(r?.title, 160) || page.title) || "Web page",
+      title: scrub(str(r?.title, 160) || page.title, keep) || "Web page",
       url: page.url,
       match: ["sure", "likely", "unsure"].includes(r?.match) ? r.match : "unsure",
       facts,

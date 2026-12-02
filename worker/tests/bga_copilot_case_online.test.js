@@ -54,6 +54,8 @@ describe("case workspace: the business online", () => {
       { kind: "website", url: "https://pivotsolar.com", facts: [{ fact: "Office at 1200 N Lamar Blvd.", quote: "Central Texas since 2016" }] },
     ] }), seenPages([...BLOCKS, page]));
     assert.equal(out.readings[0].kind, "assets");
+    assert.equal(scrub("Parcel 0123456789, instrument 2019-004512, Loan: 250,000, owner email a@b.co, SSN 123-45-6789", true), "Parcel 0123456789, instrument 2019-004512, Loan: 250,000, owner email [email removed], SSN [ID removed]");
+    assert.equal(scrub("EIN 841446199 and EIN 84-1446199"), "EIN 841446199 and EIN 84-1446199");
     assert.ok(out.readings[0].facts[0].fact.includes("1200 N Lamar Blvd"));
     assert.ok(!out.readings[1].facts[0].fact.includes("Lamar"));
   });
