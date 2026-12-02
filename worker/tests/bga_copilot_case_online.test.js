@@ -2,7 +2,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-import { handleReadOnline, parseOnlineReply, scrub, seenPages, finalText, readBlocks, lookupFacts, onlineTools, normUrl, MAX_SEARCHES } from "../src/bga_copilot/case_online.js";
+import { handleReadOnline, parseOnlineReply, scrub, cleanOnlineBody, ownerName, seenPages, finalText, readBlocks, lookupFacts, onlineTools, normUrl, MAX_SEARCHES } from "../src/bga_copilot/case_online.js";
 import { isAllowlisted } from "../src/portal_pass.js";
 
 const env = { CONSOLE_PASSWORD: "pw", ANTHROPIC_API_KEY: "k", GHL_API_KEY: "g", GHL_LOCATION_ID: "loc" };
@@ -45,6 +45,14 @@ describe("case workspace: the business online", () => {
     assert.equal(f.type, "web_fetch_20260209");
     assert.ok(f.max_uses > 0 && f.max_content_tokens > 0);
     assert.equal(onlineTools({}).at(0).user_location, undefined);
+  });
+
+  it("hints never carry an SSN, date of birth or other identifier", () => {
+    const c = cleanOnlineBody({ contactId: "c1", hints: { owner: "Brandon M. Trotter, 100% owner, DOB 11/11/1978, SSN 495-94-1244.", business_name: "EIN 84-1446199 Pivot", city: "Austin" } });
+    assert.equal(c.hints.owner, "Brandon M. Trotter");
+    assert.equal(c.hints.business_name, "");
+    assert.equal(c.hints.city, "Austin");
+    assert.equal(ownerName("SSN 495-94-1244"), "");
   });
 
   it("portal hints win over the HighLevel contact", () => {

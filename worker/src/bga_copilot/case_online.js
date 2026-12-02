@@ -26,17 +26,27 @@ export function cleanOnlineBody(body) {
   const contactId = str(body.contactId, 60);
   if (!contactId) return { error: "contactId required" };
   const h = body.hints && typeof body.hints === "object" ? body.hints : {};
+  // Hints go into web searches: nothing that looks like an SSN, a date of birth or another identifier.
+  const safe = (v, n) => noIds(str(v, n));
   return {
     contactId,
     hints: {
-      business_name: str(h.business_name, 160),
-      website: str(h.website, 200),
-      city: str(h.city, 80),
-      state: str(h.state, 40),
-      owner: str(h.owner, 120),
-      industry: str(h.industry, 120),
+      business_name: safe(h.business_name, 160),
+      website: safe(h.website, 200),
+      city: safe(h.city, 80),
+      state: safe(h.state, 40),
+      owner: ownerName(h.owner),
+      industry: safe(h.industry, 120),
     },
   };
+}
+
+/** Drops any hint that carries an identifier rather than trying to clean it. */
+const noIds = (t) => (/\d{3}[- ]?\d{2}[- ]?\d{4}|\b(ssn|social security|dob|date of birth|born|ein|tax id)\b/i.test(t) || redact(t) !== t ? "" : t);
+/** Just the owner's name: "Brandon M. Trotter, 100% owner, DOB …" → "Brandon M. Trotter". */
+export function ownerName(v) {
+  const first = str(v, 200).split(/[,;(\n]| - | – /)[0].trim();
+  return /^[A-Za-z][A-Za-z .'-]{1,80}$/.test(first) ? first : "";
 }
 
 /** What we know to look the business up with: the portal's hints win over the HighLevel contact. */
@@ -74,7 +84,7 @@ When you are done, reply with JSON only:
 {"readings":[{"kind":"website|google|reviews|social|filing|news|other","title":"<short name of the page>",
   "url":"<the page url>","match":"sure|likely|unsure","facts":[{"fact":"<one plain sentence>","quote":"<exact words>"}]}],
  "not_found":["<kind you looked for and could not find>"],
- "summary":"<two sentences: how this business shows up online, and anything the advisor should ask about>"}`;
+ "summary":"<two short sentences, at most 60 words: how this business shows up online, and the one thing the advisor should ask about>"}`;
 
 export function onlineRequest(facts) {
   const L = ["Look this business up online."];
@@ -214,7 +224,7 @@ export function parseOnlineReply(text, pages) {
   }
   const not_found = [...new Set(list(p.not_found, 7).filter((k) => ONLINE_KINDS.includes(k)))];
   // The summary is the model's own words: kept only when something it found passed the checks.
-  return { readings, not_found, summary: readings.length ? scrub(str(p.summary, 600)) : "" };
+  return { readings, not_found, summary: readings.length ? scrub(str(p.summary, 1200)) : "" };
 }
 
 // ---- handler ----------------------------------------------------------------------------------
