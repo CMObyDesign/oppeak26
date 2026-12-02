@@ -2,7 +2,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-import { handleReadOnline, parseOnlineReply, scrub, cleanOnlineBody, ownerName, seenPages, finalText, readBlocks, lookupFacts, onlineTools, normUrl, MAX_SEARCHES } from "../src/bga_copilot/case_online.js";
+import { handleReadOnline, parseOnlineReply, scrub, cleanOnlineBody, ownerName, onlineRequest, seenPages, finalText, readBlocks, lookupFacts, onlineTools, normUrl, MAX_SEARCHES } from "../src/bga_copilot/case_online.js";
 import { isAllowlisted } from "../src/portal_pass.js";
 
 const env = { CONSOLE_PASSWORD: "pw", ANTHROPIC_API_KEY: "k", GHL_API_KEY: "g", GHL_LOCATION_ID: "loc" };
@@ -47,16 +47,36 @@ describe("case workspace: the business online", () => {
     assert.equal(onlineTools({}).at(0).user_location, undefined);
   });
 
+  it("property and filing readings keep their street address; others don't", () => {
+    const page = { type: "web_fetch_tool_result", tool_use_id: "f3", content: { type: "web_fetch_result", url: "https://appraiser.county.test/parcel/1", content: { type: "document", source: { type: "text", media_type: "text/plain", data: "Owner of record: Pivot Solar LLC. Situs: 1200 N Lamar Blvd, Austin TX. Assessed value $410,000." } } } };
+    const out = parseOnlineReply(reply({ readings: [
+      { kind: "assets", url: "https://appraiser.county.test/parcel/1", match: "sure", facts: [{ fact: "Pivot Solar LLC owns 1200 N Lamar Blvd, assessed at $410,000.", quote: "Owner of record: Pivot Solar LLC" }] },
+      { kind: "website", url: "https://pivotsolar.com", facts: [{ fact: "Office at 1200 N Lamar Blvd.", quote: "Central Texas since 2016" }] },
+    ] }), seenPages([...BLOCKS, page]));
+    assert.equal(out.readings[0].kind, "assets");
+    assert.equal(scrub("Parcel 0123456789, instrument 2019-004512, Loan: 250,000, owner email a@b.co, SSN 123-45-6789", true), "Parcel 0123456789, instrument 2019-004512, Loan: 250,000, owner email [email removed], SSN [ID removed]");
+    assert.equal(scrub("EIN 841446199 and EIN 84-1446199"), "EIN 841446199 and EIN 84-1446199");
+    assert.ok(out.readings[0].facts[0].fact.includes("1200 N Lamar Blvd"));
+    assert.ok(!out.readings[1].facts[0].fact.includes("Lamar"));
+  });
+
+  it("looks up by the business address from HighLevel", () => {
+    const f = lookupFacts({ companyName: "Pivot Solar", address1: "1200 N Lamar Blvd", postalCode: "78703" }, { business_name: "", website: "", city: "", state: "", owner: "", address: "", industry: "" });
+    assert.equal(f.address, "1200 N Lamar Blvd 78703");
+    assert.ok(onlineRequest(f).includes("Business address: 1200 N Lamar Blvd 78703"));
+  });
+
   it("hints never carry an SSN, date of birth or other identifier", () => {
-    const c = cleanOnlineBody({ contactId: "c1", hints: { owner: "Brandon M. Trotter, 100% owner, DOB 11/11/1978, SSN 495-94-1244.", business_name: "EIN 84-1446199 Pivot", city: "Austin" } });
+    const c = cleanOnlineBody({ contactId: "c1", hints: { owner: "Brandon M. Trotter, 100% owner, DOB 11/11/1978, SSN 495-94-1244.", business_name: "Pivot Solar LLC, EIN 84-1446199", industry: "SSN 495-94-1244", city: "Austin" } });
     assert.equal(c.hints.owner, "Brandon M. Trotter");
-    assert.equal(c.hints.business_name, "");
+    assert.equal(c.hints.business_name, "Pivot Solar LLC, EIN 84-1446199"); // a business EIN is public
+    assert.equal(c.hints.industry, "");
     assert.equal(c.hints.city, "Austin");
     assert.equal(ownerName("SSN 495-94-1244"), "");
   });
 
   it("portal hints win over the HighLevel contact", () => {
-    const f = lookupFacts({ companyName: "Old Name", website: "old.com", firstName: "Tye", lastName: "Jefferson" }, { business_name: "Pivot Solar LLC", website: "", city: "", state: "", owner: "", industry: "" });
+    const f = lookupFacts({ companyName: "Old Name", website: "old.com", firstName: "Tye", lastName: "Jefferson" }, { business_name: "Pivot Solar LLC", website: "", city: "", state: "", owner: "", address: "", industry: "" });
     assert.equal(f.business_name, "Pivot Solar LLC");
     assert.equal(f.website, "old.com");
     assert.equal(f.owner, "Tye Jefferson");
@@ -101,8 +121,9 @@ describe("case workspace: the business online", () => {
 
   it("redacts identifiers in readings", () => {
     const pages = seenPages(BLOCKS);
-    const out = parseOnlineReply(reply({ readings: [{ kind: "social", url: "https://www.facebook.com/pivotsolar", facts: [{ fact: "EIN 12-3456789 shown.", quote: "Pivot Solar | Facebook" }] }] }), pages);
-    assert.ok(!out.readings[0].facts[0].fact.includes("12-3456789"));
+    const out = parseOnlineReply(reply({ readings: [{ kind: "social", url: "https://www.facebook.com/pivotsolar", facts: [{ fact: "SSN 123-45-6789 shown, EIN 12-3456789 too.", quote: "Pivot Solar | Facebook" }] }] }), pages);
+    assert.ok(!out.readings[0].facts[0].fact.includes("123-45-6789"));
+    assert.ok(out.readings[0].facts[0].fact.includes("EIN 12-3456789"));
   });
 
   it("final answer is the text after the last tool block", () => {
