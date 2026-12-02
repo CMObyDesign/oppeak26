@@ -102,6 +102,7 @@ import { handleDraftIntake } from "./bga_copilot/draft_intake.js";
 import { handleReadDoc, handleBuildBase } from "./bga_copilot/case_workspace.js";
 import { handleWorkspaceRoadmap } from "./bga_copilot/case_roadmap.js";
 import { handleWorkspaceRedteam, handleWorkspacePrep } from "./bga_copilot/case_deliver.js";
+import { handleReadOnline } from "./bga_copilot/case_online.js";
 import { handleStaffAsk } from "./staff_ask.js";
 
 // Versioning for canonical records (Phase 1 architecture — see
@@ -8692,6 +8693,9 @@ async function routeFetch(request, env, ctx) {
     }
     if (path === "/asksolomon/case/workspace-prep") {
       return handleWorkspacePrep(request, env, { checkPassword: checkConsolePassword });
+    }
+    if (path === "/asksolomon/case/read-online") {
+      return handleReadOnline(request, env, { checkPassword: checkConsolePassword });
     }
     if (path === "/asksolomon/ask") {
       return handleStaffAsk(request, env, { checkPassword: checkConsolePassword });
