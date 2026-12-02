@@ -17,6 +17,8 @@ export const MAX_SEARCHES = 10;
 export const MAX_FETCHES = 5;
 const MAX_ROUNDS = 3; // the first request plus up to two pause_turn continuations
 export const ONLINE_KINDS = ["website", "google", "reviews", "social", "filing", "assets", "news", "other"];
+// The kinds every lookup looks for (news and other are extras).
+const LOOKED_FOR = ["website", "google", "reviews", "social", "filing", "assets"];
 // Kinds whose point is an address: a property record or a filing. Their street addresses stay.
 const ADDRESS_KINDS = new Set(["assets", "filing"]);
 
@@ -84,7 +86,10 @@ Growth Analysis. Use web search and web fetch to find, for THIS business only:
   year bought), the mortgages, deeds of trust or liens recorded against each property (lender, amount, date),
   and UCC filings naming the business (secured party, what is pledged). Put a property's value and its recorded
   loans in the same reading, so the advisor can see the equity: owned assets with equity open capital options.
-  Only the owner named here.
+  Only the owner named here. Always do this search, even with no business address given: use every address you
+  find along the way (the state filing's principal or mailing address, listings, the website) and the owner's
+  name in that county. Spend about three searches here. County sites that need a browser often can't be opened:
+  then use what search results show, and end the summary with "Check <county site> by hand for property."
 - news: press, awards, lawsuits, licences or permits.
 
 Rules:
@@ -99,7 +104,7 @@ When you are done, reply with JSON only:
 {"readings":[{"kind":"website|google|reviews|social|filing|assets|news|other","title":"<short name of the page>",
   "url":"<the page url>","match":"sure|likely|unsure","facts":[{"fact":"<one plain sentence>","quote":"<exact words>"}]}],
  "not_found":["<kind you looked for and could not find>"],
- "summary":"<two short sentences, at most 60 words: how this business shows up online (and any owned property with equity), and the one thing the advisor should ask about>"}`;
+ "summary":"<two short sentences, at most 60 words: how this business shows up online (and any owned property with equity), and the one thing the advisor should ask about; plus the county site to check by hand, when property records couldn't be opened>"}`;
 
 export function onlineRequest(facts) {
   const L = ["Look this business up online."];
@@ -246,7 +251,9 @@ export function parseOnlineReply(text, pages) {
       facts,
     });
   }
-  const not_found = [...new Set(list(p.not_found, 7).filter((k) => ONLINE_KINDS.includes(k)))];
+  // What came back empty is "not found", whatever the model said: every kind we look for that has no reading.
+  const got = new Set(readings.map((r) => r.kind));
+  const not_found = LOOKED_FOR.filter((k) => !got.has(k));
   // The summary is the model's own words: kept only when something it found passed the checks.
   return { readings, not_found, summary: readings.length ? scrub(str(p.summary, 1200)) : "" };
 }

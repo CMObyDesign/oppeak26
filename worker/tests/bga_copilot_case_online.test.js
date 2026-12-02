@@ -102,7 +102,8 @@ describe("case workspace: the business online", () => {
     assert.deepEqual(out.readings[0].facts.map((f) => f.checked), [true]);
     assert.equal(out.readings[0].facts.length, 1);
     assert.equal(out.readings[1].facts[0].checked, false);
-    assert.deepEqual(out.not_found, ["google"]);
+    // Not found is every kind with no reading, whatever the model said (it only said google).
+    assert.deepEqual(out.not_found, ["google", "reviews", "filing", "assets"]);
   });
 
   it("a fetched PDF can't be checked, so it yields nothing", () => {
