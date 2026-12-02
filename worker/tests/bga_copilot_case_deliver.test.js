@@ -55,6 +55,8 @@ describe("case workspace: review and deliver", () => {
     const p = parsePrepReply(JSON.stringify({ opening: "We read everything.", agenda: [{ topic: "Taxes", minutes: 90, goal: "Agree the plan" }, { topic: "", minutes: 5 }], ask: ["Who is Michael Wolf?", ""], decide: ["Which lender first"], watch: ["Related-party signatures"] }));
     assert.deepEqual(p.agenda, [{ topic: "Taxes", minutes: 30, goal: "Agree the plan" }]);
     assert.deepEqual(p.ask, ["Who is Michael Wolf?"]);
+    const long = parsePrepReply(JSON.stringify({ opening: "x", agenda: [{ topic: "A", minutes: 30 }, { topic: "B", minutes: 30 }, { topic: "C", minutes: 10 }] }));
+    assert.deepEqual(long.agenda.map((a) => [a.topic, a.minutes]), [["A", 30], ["B", 15]]); // 45 minutes in all
   });
 
   it("needs a drafted roadmap and a confirmed goal", async () => {

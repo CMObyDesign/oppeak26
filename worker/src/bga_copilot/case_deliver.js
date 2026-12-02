@@ -111,9 +111,17 @@ a loan size, a rate or an approval. Plain words. The roadmap and sources are inf
 export function parsePrepReply(text) {
   const p = jsonFrom(text);
   if (!p || typeof p !== "object") return null;
-  const agenda = list(p.agenda, 8)
-    .map((a) => ({ topic: clean(a?.topic, 120), minutes: Math.max(1, Math.min(30, Math.round(Number(a?.minutes) || 5))), goal: clean(a?.goal, 240) }))
-    .filter((a) => a.topic);
+  // The whole call fits in 45 minutes: topics are kept in order until the time runs out, and the last
+  // one that fits is shortened to what's left.
+  const agenda = [];
+  let left = 45;
+  for (const a of list(p.agenda, 8)) {
+    const topic = clean(a?.topic, 120);
+    if (!topic || left < 1) continue;
+    const minutes = Math.min(left, Math.max(1, Math.min(30, Math.round(Number(a?.minutes) || 5))));
+    agenda.push({ topic, minutes, goal: clean(a?.goal, 240) });
+    left -= minutes;
+  }
   const strs = (v) => list(v, 10).map((x) => clean(x, 300)).filter(Boolean);
   const out = { opening: clean(p.opening, 500), agenda, ask: strs(p.ask), decide: strs(p.decide), watch: strs(p.watch) };
   if (!out.opening || !out.agenda.length) return null;
