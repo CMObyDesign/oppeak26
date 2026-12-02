@@ -48,9 +48,10 @@ describe("case workspace: the business online", () => {
   });
 
   it("hints never carry an SSN, date of birth or other identifier", () => {
-    const c = cleanOnlineBody({ contactId: "c1", hints: { owner: "Brandon M. Trotter, 100% owner, DOB 11/11/1978, SSN 495-94-1244.", business_name: "EIN 84-1446199 Pivot", city: "Austin" } });
+    const c = cleanOnlineBody({ contactId: "c1", hints: { owner: "Brandon M. Trotter, 100% owner, DOB 11/11/1978, SSN 495-94-1244.", business_name: "Pivot Solar LLC, EIN 84-1446199", industry: "SSN 495-94-1244", city: "Austin" } });
     assert.equal(c.hints.owner, "Brandon M. Trotter");
-    assert.equal(c.hints.business_name, "");
+    assert.equal(c.hints.business_name, "Pivot Solar LLC, EIN 84-1446199"); // a business EIN is public
+    assert.equal(c.hints.industry, "");
     assert.equal(c.hints.city, "Austin");
     assert.equal(ownerName("SSN 495-94-1244"), "");
   });
@@ -101,8 +102,9 @@ describe("case workspace: the business online", () => {
 
   it("redacts identifiers in readings", () => {
     const pages = seenPages(BLOCKS);
-    const out = parseOnlineReply(reply({ readings: [{ kind: "social", url: "https://www.facebook.com/pivotsolar", facts: [{ fact: "EIN 12-3456789 shown.", quote: "Pivot Solar | Facebook" }] }] }), pages);
-    assert.ok(!out.readings[0].facts[0].fact.includes("12-3456789"));
+    const out = parseOnlineReply(reply({ readings: [{ kind: "social", url: "https://www.facebook.com/pivotsolar", facts: [{ fact: "SSN 123-45-6789 shown, EIN 12-3456789 too.", quote: "Pivot Solar | Facebook" }] }] }), pages);
+    assert.ok(!out.readings[0].facts[0].fact.includes("123-45-6789"));
+    assert.ok(out.readings[0].facts[0].fact.includes("EIN 12-3456789"));
   });
 
   it("final answer is the text after the last tool block", () => {

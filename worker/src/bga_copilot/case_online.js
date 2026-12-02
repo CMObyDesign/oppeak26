@@ -26,7 +26,7 @@ export function cleanOnlineBody(body) {
   const contactId = str(body.contactId, 60);
   if (!contactId) return { error: "contactId required" };
   const h = body.hints && typeof body.hints === "object" ? body.hints : {};
-  // Hints go into web searches: nothing that looks like an SSN, a date of birth or another identifier.
+  // Hints go into web searches: nothing that looks like an SSN or a date of birth (a business EIN is public).
   const safe = (v, n) => noIds(str(v, n));
   return {
     contactId,
@@ -42,7 +42,7 @@ export function cleanOnlineBody(body) {
 }
 
 /** Drops any hint that carries an identifier rather than trying to clean it. */
-const noIds = (t) => (/\d{3}[- ]?\d{2}[- ]?\d{4}|\b(ssn|social security|dob|date of birth|born|ein|tax id)\b/i.test(t) || redact(t) !== t ? "" : t);
+const noIds = (t) => (/\d{3}[- ]?\d{2}[- ]?\d{4}|\b(ssn|social security|dob|date of birth|born)\b/i.test(t) || redact(t) !== t ? "" : t);
 /** Just the owner's name: "Brandon M. Trotter, 100% owner, DOB …" → "Brandon M. Trotter". */
 export function ownerName(v) {
   const first = str(v, 200).split(/[,;(\n]| - | – /)[0].trim();
@@ -69,8 +69,9 @@ Growth Analysis. Use web search and web fetch to find, for THIS business only:
 - google: its Google Business Profile listing: category, address area, hours, rating and review count.
 - reviews: what customers say, on Google, Yelp, BBB or industry sites. Patterns, not single complaints.
 - social: its Facebook, Instagram, LinkedIn, TikTok or YouTube. How active, how many followers.
-- filing: the state business registry record: legal name, entity type, status (active or not), formation date,
-  the officers or managers listed.
+- filing: the state business registry record (and any other public filing, like a UCC lien or a federal
+  registration): legal name, entity type, status (active or not), formation date, the officers or managers
+  listed, and the EIN when the record shows it.
 - news: press, awards, lawsuits, licences or permits.
 
 Rules:

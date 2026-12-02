@@ -76,13 +76,14 @@ describe("case workspace roadmap", () => {
       ["A2", "Accounting", "Week 1", ""],
     ]);
     assert.equal(out.dropped.actions, 2);
-    assert.ok(!out.actions[1].what.includes("12-3456789"));
+    assert.ok(out.actions[1].what.includes("EIN 12-3456789")); // a business EIN is public
+    assert.ok(!out.actions[1].what.includes("123456789012"));
     assert.ok(!out.actions[1].what.includes("123456789012"));
     assert.deepEqual(out.findings.map((f) => [f.source, f.feeds, f.unconfirmed, f.quote]), [
       ["2025 return.pdf", "A2", true, "Amount you owe 155,621"], // "$310K" isn't a figure this document states
       ["Team note", "", false, ""],
       ["Verified: Revenue", "6 months", false, ""],
-      ["return-[ID removed].pdf", "6 months", false, "Receipts of $549K"], // the file name's EIN is redacted
+      ["return-12-3456789.pdf", "6 months", false, "Receipts of $549K"], // an EIN in a file name stays
       ["2025 return.pdf", "6 months", true, ""], // a quote the document doesn't have: kept only as unconfirmed
     ]);
     assert.equal(out.dropped.findings, 3); // bad kind, ungrounded source, no evidence
@@ -166,11 +167,11 @@ describe("case workspace roadmap", () => {
   it("redacts labelled account numbers in any common shape", () => {
     assert.equal(redact("acct 12345678, account # 1234-5678, routing number 021000021, card ending in 4242 9999, Week 12"), "acct [number removed], account [number removed], routing [number removed], card [number removed], Week 12");
     assert.equal(redact("card 4111 1111 1111 1111"), "card [number removed]");
-    assert.equal(redact("SSN 123 45 6789, EIN 12 3456789"), "SSN [ID removed], EIN [ID removed]");
+    assert.equal(redact("SSN 123 45 6789, EIN 12 3456789"), "SSN [ID removed], EIN 12 3456789");
   });
 
   it("redacts ID shapes but keeps ordinary amounts", () => {
-    assert.equal(redact("EIN 12-3456789, SSN 123-45-6789, $202/mo, acct 000123456789"), "EIN [ID removed], SSN [ID removed], $202/mo, acct [number removed]");
+    assert.equal(redact("EIN 12-3456789, SSN 123-45-6789, $202/mo, acct 000123456789"), "EIN 12-3456789, SSN [ID removed], $202/mo, acct [number removed]");
   });
 
   it("runs end to end, refuses a plan with too few complete actions", async () => {

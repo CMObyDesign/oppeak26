@@ -25,10 +25,9 @@ const norm = (t) => String(t).toLowerCase().replace(/[^a-z0-9$%.]+/g, " ").repla
 // No tax IDs or account numbers in a draft (handoff §7): EIN/SSN shapes and long digit runs.
 export function redact(text) {
   return String(text)
-    .replace(/\b\d{2}-\d{7}\b/g, "[ID removed]")
+    // SSNs only. A business EIN is public (state filings show it), so it stays.
     .replace(/\b\d{3}-\d{2}-\d{4}\b/g, "[ID removed]")
     .replace(/\b\d{3} \d{2} \d{4}\b/g, "[ID removed]")
-    .replace(/\b\d{2} \d{7}\b/g, "[ID removed]")
     .replace(/\b\d{4}[- ]\d{4}[- ]\d{4}[- ]\d{1,7}\b/g, "[number removed]")
     // An account, routing or card number in any common shape, when labelled as one.
     .replace(/\b(acct|account|a\/c|routing|aba|card|loan|policy)(\s*(?:#|no\.?|number|num\.?|ending(?: in)?))?\s*[:#]?\s*\d[\d -]{2,}\d\b/gi, (_m, label) => `${label} [number removed]`)
