@@ -17,6 +17,19 @@ import { buildRoadmapContent, cleanRoadmapBody, redact } from "./case_roadmap.js
 
 const str = (v, n) => (typeof v === "string" ? v.trim().slice(0, n) : "");
 const clean = (v, n) => redact(str(v, n));
+
+// No promises the firm can't keep: loan sizes and rates come from a lender, never an approval, never a
+// price for our services. Applied to everything the prep brief returns (the opening is said aloud).
+const FIN = /\b(loan|line of credit|loc|credit line|rate|apr|interest|term|financ\w*|lender|sba|funding|approv\w*)\b/i;
+const AMT = /\$\s?\d[\d,.]*\s?(?:k|m|mm|million|thousand|b|billion)?\b|\b\d+(?:\.\d+)?\s?%/gi;
+const PROMISE = /\b(?:(?:is|are|be|being)\s+)?(?:guarantee(?:d|s)?|assured|certain(?:ly)? (?:to be )?approved|will (?:be|get) approved|pre-?approved|approval is (?:assured|certain|guaranteed))\b/gi;
+const PRICE = /\$\s?\d[\d,.]*\s?(?:k|m)?\s*(?:\/\s?(?:mo|month|yr|year)|per\s+(?:month|year)|(?:a|per) month|fee|retainer|setup)\b/gi;
+export function noPromises(t) {
+  let out = String(t).replace(PRICE, "[pricing: Liz]").replace(PROMISE, "[no promise: the lender decides]");
+  if (FIN.test(out)) out = out.replace(AMT, "[from the lender]");
+  return out;
+}
+const safe = (v, n) => noPromises(clean(v, n));
 const list = (v, n) => (Array.isArray(v) ? v.slice(0, n) : []);
 
 /** The roadmap as the portal stores it, cleaned to plain strings. */
@@ -116,14 +129,14 @@ export function parsePrepReply(text) {
   const agenda = [];
   let left = 45;
   for (const a of list(p.agenda, 8)) {
-    const topic = clean(a?.topic, 120);
+    const topic = safe(a?.topic, 120);
     if (!topic || left < 1) continue;
     const minutes = Math.min(left, Math.max(1, Math.min(30, Math.round(Number(a?.minutes) || 5))));
-    agenda.push({ topic, minutes, goal: clean(a?.goal, 240) });
+    agenda.push({ topic, minutes, goal: safe(a?.goal, 240) });
     left -= minutes;
   }
-  const strs = (v) => list(v, 10).map((x) => clean(x, 300)).filter(Boolean);
-  const out = { opening: clean(p.opening, 500), agenda, ask: strs(p.ask), decide: strs(p.decide), watch: strs(p.watch) };
+  const strs = (v) => list(v, 10).map((x) => safe(x, 300)).filter(Boolean);
+  const out = { opening: safe(p.opening, 500), agenda, ask: strs(p.ask), decide: strs(p.decide), watch: strs(p.watch) };
   if (!out.opening || !out.agenda.length) return null;
   return out;
 }

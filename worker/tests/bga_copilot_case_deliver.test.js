@@ -2,7 +2,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-import { handleWorkspaceRedteam, handleWorkspacePrep, parseRedteamReply, parsePrepReply, cleanRoadmap } from "../src/bga_copilot/case_deliver.js";
+import { handleWorkspaceRedteam, handleWorkspacePrep, parseRedteamReply, parsePrepReply, cleanRoadmap, noPromises } from "../src/bga_copilot/case_deliver.js";
 import { isAllowlisted } from "../src/portal_pass.js";
 
 const env = { CONSOLE_PASSWORD: "pw", ANTHROPIC_API_KEY: "k", GHL_API_KEY: "g", GHL_LOCATION_ID: "loc" };
@@ -57,6 +57,15 @@ describe("case workspace: review and deliver", () => {
     assert.deepEqual(p.ask, ["Who is Michael Wolf?"]);
     const long = parsePrepReply(JSON.stringify({ opening: "x", agenda: [{ topic: "A", minutes: 30 }, { topic: "B", minutes: 30 }, { topic: "C", minutes: 10 }] }));
     assert.deepEqual(long.agenda.map((a) => [a.topic, a.minutes]), [["A", 30], ["B", 15]]); // 45 minutes in all
+  });
+
+  it("prep never promises loan terms, approval or our prices", () => {
+    const p = parsePrepReply(JSON.stringify({ opening: "You're guaranteed approval for a $2M loan at 5%.", agenda: [{ topic: "Our fee of $500/month", minutes: 5 }], ask: ["Revenue was $535K last year?"], decide: ["Take the pre-approved line of credit for $250K"] }));
+    assert.equal(p.opening, "You're [no promise: the lender decides] approval for a [from the lender] loan at [from the lender].");
+    assert.equal(p.agenda[0].topic, "Our fee of [pricing: Liz]");
+    assert.deepEqual(p.ask, ["Revenue was $535K last year?"]); // not about financing: left alone
+    assert.equal(p.decide[0], "Take the [no promise: the lender decides] line of credit for [from the lender]");
+    assert.equal(noPromises("Revenue grew 12%"), "Revenue grew 12%");
   });
 
   it("needs a drafted roadmap and a confirmed goal", async () => {
