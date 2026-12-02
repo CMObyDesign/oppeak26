@@ -81,6 +81,7 @@ describe("case workspace: the business online", () => {
     const pdf = { type: "web_fetch_tool_result", tool_use_id: "f2", content: { type: "web_fetch_result", url: "https://sos.state.tx.us/filing.pdf", content: { type: "document", source: { type: "base64", media_type: "application/pdf", data: "JVBER" } } } };
     const out = parseOnlineReply(reply({ readings: [{ kind: "filing", url: "https://sos.state.tx.us/filing.pdf", facts: [{ fact: "Active LLC.", quote: "Status: Active" }] }] }), seenPages([...BLOCKS, pdf]));
     assert.equal(out.readings.length, 0);
+    assert.equal(parseOnlineReply(reply({ readings: [], summary: "Unsupported claim." }), seenPages(BLOCKS)).summary, "");
   });
 
   it("removes emails, phone numbers and street addresses, keeping the city", () => {

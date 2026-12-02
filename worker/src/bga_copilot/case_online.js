@@ -213,7 +213,8 @@ export function parseOnlineReply(text, pages) {
     });
   }
   const not_found = [...new Set(list(p.not_found, 7).filter((k) => ONLINE_KINDS.includes(k)))];
-  return { readings, not_found, summary: scrub(str(p.summary, 600)) };
+  // The summary is the model's own words: kept only when something it found passed the checks.
+  return { readings, not_found, summary: readings.length ? scrub(str(p.summary, 600)) : "" };
 }
 
 // ---- handler ----------------------------------------------------------------------------------
