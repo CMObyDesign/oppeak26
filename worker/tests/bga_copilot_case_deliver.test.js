@@ -66,6 +66,9 @@ describe("case workspace: review and deliver", () => {
     assert.deepEqual(p.ask, ["Revenue was $535K last year?"]); // not about financing: left alone
     assert.equal(p.decide[0], "Take the [no promise: the lender decides] line of credit for [from the lender]");
     assert.equal(noPromises("Revenue grew 12%"), "Revenue grew 12%");
+    assert.equal(noPromises("The customer retention rate is 82%"), "The customer retention rate is 82%");
+    assert.equal(noPromises("30% of revenue is under long-term contracts"), "30% of revenue is under long-term contracts");
+    assert.equal(noPromises("Revenue was $535K. Ask the lender about a $1M loan at 7%."), "Revenue was $535K. Ask the lender about a [from the lender] loan at [from the lender].");
   });
 
   it("needs a drafted roadmap and a confirmed goal", async () => {

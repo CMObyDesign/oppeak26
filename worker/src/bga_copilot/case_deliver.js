@@ -20,14 +20,22 @@ const clean = (v, n) => redact(str(v, n));
 
 // No promises the firm can't keep: loan sizes and rates come from a lender, never an approval, never a
 // price for our services. Applied to everything the prep brief returns (the opening is said aloud).
-const FIN = /\b(loan|line of credit|loc|credit line|rate|apr|interest|term|financ\w*|lender|sba|funding|approv\w*)\b/i;
+// Lending words only ("retention rate" or "long-term contracts" are not loan terms).
+const FIN = /\b(loans?|line of credit|credit line|loc|interest rate|apr|lenders?|sba|financing|funding|term sheet|amorti[sz]\w*|down payment)\b/gi;
 const AMT = /\$\s?\d[\d,.]*\s?(?:k|m|mm|million|thousand|b|billion)?\b|\b\d+(?:\.\d+)?\s?%/gi;
 const PROMISE = /\b(?:(?:is|are|be|being)\s+)?(?:guarantee(?:d|s)?|assured|certain(?:ly)? (?:to be )?approved|will (?:be|get) approved|pre-?approved|approval is (?:assured|certain|guaranteed))\b/gi;
 const PRICE = /\$\s?\d[\d,.]*\s?(?:k|m)?\s*(?:\/\s?(?:mo|month|yr|year)|per\s+(?:month|year)|(?:a|per) month|fee|retainer|setup)\b/gi;
 export function noPromises(t) {
-  let out = String(t).replace(PRICE, "[pricing: Liz]").replace(PROMISE, "[no promise: the lender decides]");
-  if (FIN.test(out)) out = out.replace(AMT, "[from the lender]");
-  return out;
+  const out = String(t).replace(PRICE, "[pricing: Liz]").replace(PROMISE, "[no promise: the lender decides]");
+  // An amount or percentage is a loan figure only when a lending word sits next to it in the same sentence.
+  return out.replace(AMT, (m, off) => {
+    const sentenceStart = Math.max(out.lastIndexOf(".", off - 1), out.lastIndexOf(";", off - 1)) + 1;
+    const ends = [out.indexOf(".", off + m.length), out.indexOf(";", off + m.length)].filter((i) => i >= 0);
+    const sentenceEnd = ends.length ? Math.min(...ends) : out.length;
+    const near = out.slice(Math.max(sentenceStart, off - 40), Math.min(sentenceEnd, off + m.length + 40));
+    FIN.lastIndex = 0;
+    return FIN.test(near) ? "[from the lender]" : m;
+  });
 }
 const safe = (v, n) => noPromises(clean(v, n));
 const list = (v, n) => (Array.isArray(v) ? v.slice(0, n) : []);
