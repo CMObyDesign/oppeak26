@@ -2,7 +2,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-import { handleReadOnline, parseOnlineReply, seenPages, finalText, readBlocks, lookupFacts, onlineTools, normUrl, MAX_SEARCHES } from "../src/bga_copilot/case_online.js";
+import { handleReadOnline, parseOnlineReply, scrub, seenPages, finalText, readBlocks, lookupFacts, onlineTools, normUrl, MAX_SEARCHES } from "../src/bga_copilot/case_online.js";
 import { isAllowlisted } from "../src/portal_pass.js";
 
 const env = { CONSOLE_PASSWORD: "pw", ANTHROPIC_API_KEY: "k", GHL_API_KEY: "g", GHL_LOCATION_ID: "loc" };
@@ -64,7 +64,7 @@ describe("case workspace: the business online", () => {
           { fact: "Installs residential solar in Central Texas.", quote: "installs residential solar across Central Texas" },
           { fact: "Made-up claim.", quote: "largest installer in Texas" },
         ] },
-        { kind: "social", title: "Facebook", url: "https://facebook.com/pivotsolar", match: "likely", facts: [{ fact: "Has a Facebook page.", quote: "Pivot Solar | Facebook" }] },
+        { kind: "social", title: "Facebook", url: "https://facebook.com/pivotsolar", match: "likely", facts: [{ fact: "Has a Facebook page.", quote: "Pivot Solar | Facebook" }, { fact: "No words given.", quote: "" }] },
         { kind: "filing", title: "Invented filing", url: "https://sos.state.tx.us/fake", facts: [{ fact: "LLC formed 2016.", quote: "x" }] },
       ],
       not_found: ["google", "nonsense"],
@@ -77,9 +77,22 @@ describe("case workspace: the business online", () => {
     assert.deepEqual(out.not_found, ["google"]);
   });
 
+  it("a fetched PDF can't be checked, so it yields nothing", () => {
+    const pdf = { type: "web_fetch_tool_result", tool_use_id: "f2", content: { type: "web_fetch_result", url: "https://sos.state.tx.us/filing.pdf", content: { type: "document", source: { type: "base64", media_type: "application/pdf", data: "JVBER" } } } };
+    const out = parseOnlineReply(reply({ readings: [{ kind: "filing", url: "https://sos.state.tx.us/filing.pdf", facts: [{ fact: "Active LLC.", quote: "Status: Active" }] }] }), seenPages([...BLOCKS, pdf]));
+    assert.equal(out.readings.length, 0);
+  });
+
+  it("removes emails, phone numbers and street addresses, keeping the city", () => {
+    const t = scrub("Call (512) 555-0134 or 512.555.0199, email tye@pivotsolar.com, office at 1200 N. Lamar Blvd, Suite 4, Austin, TX.");
+    assert.ok(!/555|@|1200|Lamar/.test(t), t);
+    assert.ok(t.includes("Austin, TX"));
+    assert.equal(scrub("Founded in 2016 with 12 staff."), "Founded in 2016 with 12 staff.");
+  });
+
   it("redacts identifiers in readings", () => {
     const pages = seenPages(BLOCKS);
-    const out = parseOnlineReply(reply({ readings: [{ kind: "social", url: "https://www.facebook.com/pivotsolar", facts: [{ fact: "EIN 12-3456789 shown.", quote: "q" }] }] }), pages);
+    const out = parseOnlineReply(reply({ readings: [{ kind: "social", url: "https://www.facebook.com/pivotsolar", facts: [{ fact: "EIN 12-3456789 shown.", quote: "Pivot Solar | Facebook" }] }] }), pages);
     assert.ok(!out.readings[0].facts[0].fact.includes("12-3456789"));
   });
 

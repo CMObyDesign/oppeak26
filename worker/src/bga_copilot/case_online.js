@@ -155,13 +155,14 @@ export function seenPages(blocks) {
     if (b?.type === "web_search_tool_result" && Array.isArray(b.content)) {
       for (const r of b.content) {
         const k = normUrl(r?.url);
-        if (k && !pages.has(k)) pages.set(k, { url: r.url, title: str(r.title, 200), text: "" });
+        if (k && !pages.has(k)) pages.set(k, { url: r.url, title: str(r.title, 200), text: "", opened: false, unreadable: false });
       }
     } else if (b?.type === "web_fetch_tool_result" && b.content?.type === "web_fetch_result") {
       const k = normUrl(b.content.url);
       const src = b.content.content?.source;
+      // A fetched PDF comes back as base64 we can't search, so its quotes can't be checked: it yields nothing.
       const text = src?.type === "text" ? String(src.data || "") : "";
-      if (k) pages.set(k, { url: b.content.url, title: str(b.content.content?.title, 200) || pages.get(k)?.title || "", text });
+      if (k) pages.set(k, { url: b.content.url, title: str(b.content.content?.title, 200) || pages.get(k)?.title || "", text, opened: true, unreadable: src?.type !== "text" });
     }
   }
   return pages;
@@ -173,6 +174,13 @@ export function finalText(blocks) {
   blocks.forEach((b, i) => { if (b?.type !== "text") last = i; });
   return blocks.slice(last + 1).filter((b) => b?.type === "text").map((b) => b.text || "").join("");
 }
+
+// No personal contact details leave this endpoint, whatever the model wrote: emails, phone numbers and
+// street addresses are removed deterministically (the city and state stay).
+const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
+const PHONE = /(?:\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g;
+const STREET = /\b\d{1,6}\s+(?:[NSEW]\.?\s+)?(?:[A-Za-z0-9.'-]+\s+){0,4}(?:St|Street|Ave|Avenue|Rd|Road|Dr|Drive|Ln|Lane|Blvd|Boulevard|Ct|Court|Way|Pl|Place|Pkwy|Parkway|Hwy|Highway|Cir|Circle|Trl|Trail|Ter|Terrace)\b\.?(?:,?\s+(?:Apt|Suite|Ste|Unit|#)\.?\s*[A-Za-z0-9-]+)?/gi;
+export const scrub = (t) => redact(String(t)).replace(EMAIL, "[email removed]").replace(PHONE, "[phone removed]").replace(STREET, "[address removed]");
 
 const squash = (s) => String(s).toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, " ").trim();
 
@@ -187,26 +195,25 @@ export function parseOnlineReply(text, pages) {
   for (const r of list(p.readings, 20)) {
     // Only pages the tools actually returned: no url Solomon made up.
     const page = pages.get(normUrl(r?.url));
-    if (!page) continue;
-    const opened = page.text.length > 0;
+    if (!page || page.unreadable) continue;
     const body = squash(page.text);
     const facts = list(r?.facts, 10)
-      .map((f) => ({ fact: redact(str(f?.fact, 300)), quote: redact(str(f?.quote, 300)) }))
-      .filter((f) => f.fact)
-      // An opened page must contain the quote. A search-only page can't be checked, and says so.
-      .filter((f) => !opened || (f.quote && body.includes(squash(f.quote))))
-      .map((f) => ({ ...f, checked: opened }));
+      .map((f) => ({ fact: str(f?.fact, 300), quote: str(f?.quote, 300) }))
+      // Every fact carries the page's own words. An opened page must contain them; a search-only page
+      // can't be checked, and says so.
+      .filter((f) => f.fact && f.quote && (!page.opened || body.includes(squash(f.quote))))
+      .map((f) => ({ fact: scrub(f.fact), quote: scrub(f.quote), checked: page.opened }));
     if (!facts.length) continue;
     readings.push({
       kind: ONLINE_KINDS.includes(r?.kind) ? r.kind : "other",
-      title: redact(str(r?.title, 160)) || page.title || "Web page",
+      title: scrub(str(r?.title, 160) || page.title) || "Web page",
       url: page.url,
       match: ["sure", "likely", "unsure"].includes(r?.match) ? r.match : "unsure",
       facts,
     });
   }
   const not_found = [...new Set(list(p.not_found, 7).filter((k) => ONLINE_KINDS.includes(k)))];
-  return { readings, not_found, summary: redact(str(p.summary, 600)) };
+  return { readings, not_found, summary: scrub(str(p.summary, 600)) };
 }
 
 // ---- handler ----------------------------------------------------------------------------------
