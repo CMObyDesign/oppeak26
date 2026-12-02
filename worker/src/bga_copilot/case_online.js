@@ -88,8 +88,8 @@ Growth Analysis. Use web search and web fetch to find, for THIS business only:
   loans in the same reading, so the advisor can see the equity: owned assets with equity open capital options.
   Only the owner named here. Always do this search, even with no business address given: use every address you
   find along the way (the state filing's principal or mailing address, listings, the website) and the owner's
-  name in that county. County sites that need a browser often can't be opened: then use what search results
-  show, and say which county site to check by hand.
+  name in that county. Spend about three searches here. County sites that need a browser often can't be opened:
+  then use what search results show, and end the summary with "Check <county site> by hand for property."
 - news: press, awards, lawsuits, licences or permits.
 
 Rules:
@@ -104,7 +104,7 @@ When you are done, reply with JSON only:
 {"readings":[{"kind":"website|google|reviews|social|filing|assets|news|other","title":"<short name of the page>",
   "url":"<the page url>","match":"sure|likely|unsure","facts":[{"fact":"<one plain sentence>","quote":"<exact words>"}]}],
  "not_found":["<kind you looked for and could not find>"],
- "summary":"<two short sentences, at most 60 words: how this business shows up online (and any owned property with equity), and the one thing the advisor should ask about>"}`;
+ "summary":"<two short sentences, at most 60 words: how this business shows up online (and any owned property with equity), and the one thing the advisor should ask about; plus the county site to check by hand, when property records couldn't be opened>"}`;
 
 export function onlineRequest(facts) {
   const L = ["Look this business up online."];
