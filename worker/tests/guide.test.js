@@ -106,6 +106,14 @@ describe("cards", () => {
     assert.deepEqual(r.cards.map((c) => c.type), ["book_call", "upload"]);
     assert.equal(splitCards(`x<cards>[{"type":"asked","gap_id":"spouse"}]</cards>`, "client", open).asked, null);
   });
+  it("removes license and passport numbers from answers and cards", async () => {
+    const { redactText } = await import("../src/bga_copilot/redact.js");
+    assert.equal(redactText("Your driver's license number is D1234567."), "Your driver's license number is [ID number removed].");
+    assert.equal(redactText("Passport #X12345678 on file"), "Passport #[ID number removed] on file");
+    assert.equal(redactText("Your business license is active."), "Your business license is active.");
+    const { cards } = splitCards(`x<cards>[{"type":"upload","document":"License D1234567 photo"}]</cards>`, "client", open);
+    assert.equal(cards[0].document, "License [ID number removed] photo");
+  });
   it("cleans an SSN out of an answer and a question to the team", () => {
     const raw = `x<cards>[{"type":"answer_gap","gap_id":"other_assets","answer":"House, deed has SSN 123-45-6789"},{"type":"ask_team","question":"My SSN is 123-45-6789, can you check?"}]</cards>`;
     const { cards } = splitCards(raw, "client", open);
