@@ -21,7 +21,42 @@ export const FIELD_IDS = {
   spouses_email: "8TDjcIvfpaiRIaX3TiFw",
   vital_operations: "XDZ7ffFbcRa4I7e2AK33",
   vital_people: "OPwDaEXBl66yhgFd2r34",
+  // Onboarding fields (created Dec 3, 2026): onboarding and Solomon share them, so a question is asked once.
+  decision_makers: "4tHpQW2de52uQbnZldDE",
+  key_people: "V9LIgjOjp8No75ZPpa2i",
+  vital_owner_money: "zLZ0CQkcNbOyariGbSEY",
+  vital_owner_customers: "daPCDbn0ZduLVh7DJaLi",
+  vital_owner_operations: "zhe836y8c9Xp98NZrW0D",
+  vital_owner_people: "95PuByWKkG6nTHhAYIYY",
+  key_person_risk: "NQ5kUNRgm2KXHhAemwIb",
+  repeat_customer_share: "rNJE9lY1i8ibnerM5inQ",
+  unhappy_customer_signal: "8JF0fEYLJS2nsfWPASwW",
+  operations_bottleneck: "CXCZ43VoPuU3MJh50hle",
+  bottleneck_tracked_in: "cwDBxwWKUlBzuMtyImS1",
+  key_roles_documented: "I9dC7e8bqA9gY7NaQYtW",
+  key_person_lost: "j4jK8JMJtFjwh7BWVxFK",
+  goal_obstacle: "BJqiVvM9Q89jtFsde5O1",
+  books_contact: "ZGgOHIhBic60DXbGJWO6",
 };
+
+// What Solomon reads about the people and operations behind the numbers (labels as the onboarding asks them).
+export const DRIVER_FIELDS = [
+  ["decision_makers", "People who help make the big decisions"],
+  ["key_people", "Key people and what each runs"],
+  ["vital_owner_money", "Owns the Money vital sign"],
+  ["vital_owner_customers", "Owns the Customers vital sign"],
+  ["vital_owner_operations", "Owns the Operations vital sign"],
+  ["vital_owner_people", "Owns the People vital sign"],
+  ["key_person_risk", "What would stop if the owner were out 30 days"],
+  ["key_roles_documented", "Key roles written down"],
+  ["key_person_lost", "Lost anyone important in the last 12 months"],
+  ["operations_bottleneck", "What most often goes wrong or runs late"],
+  ["bottleneck_tracked_in", "Where that is tracked"],
+  ["repeat_customer_share", "Share of business from repeat customers"],
+  ["unhappy_customer_signal", "How they learn a customer is unhappy"],
+  ["goal_obstacle", "What has stopped them reaching the goal"],
+  ["books_contact", "Handles the books"],
+];
 
 export const STORY_GAPS = [
   {
@@ -93,41 +128,41 @@ export const STORY_GAPS = [
     audiences: ["client", "lead"],
   },
   // People and operations: the drivers behind the numbers (onboarding "Your team", Client_Dashboard_Build_Reference
-  // section 11). No HighLevel field holds these yet, so the answer goes to the advisor as a team note.
+  // section 11). Same fields as onboarding, so whichever asks first records it and the other never asks again.
   {
     id: "key_people",
     when: { always: true },
-    empty: [],
+    empty: ["key_people"],
     question: "Besides you, who helps run the business, and what does each person look after?",
     why: "Numbers move because of people. Knowing who runs what tells us who to ask and who owns each step.",
-    field: { type: "note" },
+    field: { key: "key_people", type: "long" },
     audiences: ["client"],
   },
   {
     id: "key_person_risk",
-    when: { after: "key_people", field_in: { vital_people: ["Red", "Yellow"] } },
-    empty: [],
+    when: { after: "key_people", filled_any: ["key_people"], field_in: { vital_people: ["Red", "Yellow"] } },
+    empty: ["key_person_risk"],
     question: "If you were out for 30 days, what would stop working?",
     why: "It shows where the business depends on one person.",
-    field: { type: "note" },
+    field: { key: "key_person_risk", type: "long" },
     audiences: ["client"],
   },
   {
     id: "ops_bottleneck",
     when: { signals_any: ["low_margin_visibility", "ar_aging_90_plus_present"], field_in: { vital_operations: ["Red", "Yellow"] } },
-    empty: [],
+    empty: ["operations_bottleneck"],
     question: "What's the one thing that most often goes wrong or runs late?",
     why: "The usual hold-up is often what's driving the number.",
-    field: { type: "note" },
+    field: { key: "operations_bottleneck", type: "long" },
     audiences: ["client", "lead"],
   },
   {
     id: "books_contact",
     when: { signals_any: ["bookkeeping_cleanup_needed", "monthly_close_absent_or_late"] },
-    empty: [],
+    empty: ["books_contact"],
     question: "Who on your side handles the books, in case the team has a question?",
     why: "So questions about the numbers go straight to the right person.",
-    field: { type: "note" },
+    field: { key: "books_contact", type: "text" },
     audiences: ["client"],
   },
   {
@@ -168,6 +203,7 @@ export function openGaps({ audience, profile = {}, signals = [], hints = [], ser
     const fires =
       w.always ||
       (w.after && done.has(w.after)) ||
+      (w.filled_any ?? []).some((k) => filled(profile, k)) ||
       (w.signals_any ?? []).some((s) => sig.has(s)) ||
       (w.hints_any ?? []).some((h) => hint.has(h)) ||
       Object.entries(w.field_in ?? {}).some(([k, vals]) => vals.includes(String(profile[k] ?? "")));
@@ -181,7 +217,7 @@ export function openGaps({ audience, profile = {}, signals = [], hints = [], ser
 }
 
 /** The fields the gap map reads, so the caller fetches only these. */
-export const GAP_FIELD_KEYS = [...new Set(STORY_GAPS.flatMap((g) => [...g.empty, ...Object.keys(g.when.field_in ?? {}), ...(g.field ? [g.field.key] : [])]))];
+export const GAP_FIELD_KEYS = [...new Set(STORY_GAPS.flatMap((g) => [...g.empty, ...Object.keys(g.when.field_in ?? {}), ...(g.when.filled_any ?? []), ...(g.field?.key ? [g.field.key] : [])]))];
 
 /** Checks an answer the person confirmed against the gap's field. Returns the value to save, or an error. */
 export function checkGapAnswer(gapId, answer) {
@@ -196,5 +232,6 @@ export function checkGapAnswer(gapId, answer) {
     return hit ? { key: g.field.key, field_id: FIELD_IDS[g.field.key], value: hit } : { error: `Pick one of: ${g.field.options.join(", ")}` };
   }
   if (g.field.type === "email") return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) && v.length <= 200 ? { key: g.field.key, field_id: FIELD_IDS[g.field.key], value: v } : { error: "That doesn't look like an email address" };
-  return { key: g.field.key, field_id: FIELD_IDS[g.field.key], value: v.slice(0, 500) };
+  // Large-text fields get room for a real answer; short text fields stay short.
+  return { key: g.field.key, field_id: FIELD_IDS[g.field.key], value: v.slice(0, g.field.type === "long" ? 1000 : 500) };
 }
