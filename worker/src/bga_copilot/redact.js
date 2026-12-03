@@ -21,8 +21,8 @@ const RULES = [
   [/\b(?:\d{12,19}|\d{4}(?:[ -]\d{4}){3}(?:[ -]\d{1,3})?|\d{4}[ -]\d{6}[ -]\d{5})\b/g, (m) => `[number ending ${m.replace(/\D/g, "").slice(-4)}]`],
   // Account, routing, card or loan numbers of 6 to 11 digits when labelled as numbers, never an amount
   // ("loan $250000" stays). Keep the last 4.
-  [/\b(account|acct|routing)( (?:number|no\.?|#))?([ :#]{0,4})(\d{6,11})\b/gi, last4],
-  [/\b(card|loan)( (?:number|no\.?)| ?#)([ :#]{0,4})(\d{6,11})\b/gi, last4],
+  [/\b(account|acct|routing)( (?:number|no\.?|#))?([ :#]*)(\d{6,11})\b/gi, last4],
+  [/\b(card|loan)( (?:number|no\.?)| ?#)([ :#]*)(\d{6,11})\b/gi, last4],
 ];
 
 export function redactText(s) {
