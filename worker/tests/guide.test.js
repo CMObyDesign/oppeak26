@@ -60,6 +60,10 @@ describe("never list", () => {
   it("catches our prices, offered rates, promises, systems and jargon", () => {
     assert.deepEqual(neverHits("Our pricing is $397 a month."), ["price"]);
     assert.deepEqual(neverHits("Rates start around 8%."), ["rate"]);
+    assert.deepEqual(neverHits("Our rate is 8% APR."), ["rate"]);
+    assert.deepEqual(neverHits("We offer a 12-month term."), ["rate"]);
+    assert.deepEqual(neverHits("We can fund up to $500,000."), ["rate"]);
+    assert.deepEqual(neverHits("Our team found 3% of revenue going to fees."), []);
     assert.deepEqual(neverHits("You could qualify for $250,000 at 9%."), ["rate"]);
     assert.deepEqual(neverHits("You will be approved."), ["promise"]);
     assert.deepEqual(neverHits("We guarantee you'll get funded."), ["promise"]);

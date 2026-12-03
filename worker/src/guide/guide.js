@@ -74,6 +74,10 @@ const NEVER = [
   { why: "price", re: /\b(?:our |the )?(?:price|pricing|fees?|subscription|retainer)\b[^.\n]{0,40}\$\s?\d/i },
   { why: "price", re: /\$\s?\d[\d,]*(?:\.\d{2})?\s*(?:\/\s*mo\b|per month|a month|monthly)[^.\n]{0,30}\b(?:for (?:our|the|this) (?:service|program|plan|bundle)|to (?:join|start|sign up))/i },
   { why: "rate", re: /\b(?:rates?|apr|terms?)\s+(?:start(?:ing)?|as low as|from|around|of about|between)\b[^.\n]{0,20}\d/i },
+  // Stated as our own offer ("Our rate is 8% APR", "We offer a 12-month term"). A client's own loan ("your loan
+  // is at 12%") is not "our" or "we".
+  { why: "rate", re: /\bour\s+(?:rates?|apr|terms?|programs?|loans?|financing)\b[^.\n]{0,30}(?:\d{1,2}(?:\.\d+)?\s?%|\d{1,3}[- ](?:month|year)|\$\s?\d)/i },
+  { why: "rate", re: /\bwe\s+(?:can\s+|could\s+)?(?:offer|provide|lend|fund|charge)\b[^.\n]{0,40}(?:\d{1,2}(?:\.\d+)?\s?%|\d{1,3}[- ](?:month|year)|\$\s?\d)/i },
   { why: "rate", re: /\b(?:you|they|your client)\s+(?:could|can|would|will|might)\s+(?:get|qualify for|be offered|borrow)\b[^.\n]{0,40}(?:\d{1,2}(?:\.\d+)?\s?%|\$\s?\d)/i },
   { why: "promise", re: /\b(?:you|they|your client)(?:'ll| will| are|'re)\s+(?:definitely\s+|likely\s+|surely\s+|going to\s+)?(?:be\s+)?(?:approved|qualif(?:y|ied))\b/i },
   // "Personal guarantee" is a real term in their loan papers; only a promise from us is blocked.
