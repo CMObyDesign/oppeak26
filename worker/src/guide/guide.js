@@ -11,8 +11,9 @@
 
 import { fetchGhlContact, readCustomField } from "../bga_copilot/case_handlers.js";
 import { tagsToSignals } from "../bga_copilot/signals.js";
-import { redactText } from "../bga_copilot/redact.js";
+import { redactDeep, redactText } from "../bga_copilot/redact.js";
 import { portalPassFor } from "../portal_pass.js";
+import { dbFromEnv } from "../db.js";
 import { AUDIENCES, CALENDARS, GUIDE_ROLES, RULES, systemFor } from "./audiences.js";
 import { FIELD_IDS, GAP_FIELD_KEYS, checkGapAnswer, gapById, openGaps } from "./gap_map.js";
 
@@ -20,6 +21,27 @@ const MAX_MESSAGES = 20;
 const MAX_MESSAGE_CHARS = 2000;
 const MAX_CONTEXT_CHARS = 30000;
 const HINTS = new Set(["capital_goal", "revenue_mismatch", "has_equipment"]);
+// Questions a day per person (TRIAL_RULES: Solomon has a cap). Counted in the rate_limits table
+// (migrations/0010). Fails open, like the audit limiter, if the table isn't there.
+const DAILY_DEFAULT = { client: 40, lead: 10, affiliate: 40 };
+
+export async function overDailyCap(env, audience, contactId) {
+  const db = dbFromEnv(env);
+  if (!db || !contactId) return false;
+  const limit = Number.parseInt(env[`GUIDE_DAILY_LIMIT_${audience.toUpperCase()}`], 10) || DAILY_DEFAULT[audience] || 10;
+  const now = Math.floor(Date.now() / 1000);
+  const day = now - (now % 86400);
+  try {
+    const row = await db
+      .prepare("INSERT INTO rate_limits (bucket_key, count, expires_at) VALUES (?1, 1, ?2) ON CONFLICT(bucket_key) DO UPDATE SET count = count + 1 RETURNING count")
+      .bind(`guide|${audience}|${contactId}|${day}`, day + 86400)
+      .first();
+    return Number(row?.count || 0) > limit;
+  } catch (err) {
+    console.warn(`[guide] daily cap check failed, allowing: ${err?.message || err}`);
+    return false;
+  }
+}
 
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -52,10 +74,12 @@ const NEVER = [
   { why: "price", re: /\b(?:our |the )?(?:price|pricing|fees?|subscription|retainer)\b[^.\n]{0,40}\$\s?\d/i },
   { why: "price", re: /\$\s?\d[\d,]*(?:\.\d{2})?\s*(?:\/\s*mo\b|per month|a month|monthly)[^.\n]{0,30}\b(?:for (?:our|the|this) (?:service|program|plan|bundle)|to (?:join|start|sign up))/i },
   { why: "rate", re: /\b(?:rates?|apr|terms?)\s+(?:start(?:ing)?|as low as|from|around|of about|between)\b[^.\n]{0,20}\d/i },
-  { why: "rate", re: /\b(?:you|they|your client)\s+(?:could|can|would|will|might)\s+(?:get|qualify for|be offered|see)\b[^.\n]{0,40}(?:\d{1,2}(?:\.\d+)?\s?%|\$\s?\d)/i },
+  { why: "rate", re: /\b(?:you|they|your client)\s+(?:could|can|would|will|might)\s+(?:get|qualify for|be offered|borrow)\b[^.\n]{0,40}(?:\d{1,2}(?:\.\d+)?\s?%|\$\s?\d)/i },
   { why: "promise", re: /\b(?:you|they|your client)(?:'ll| will| are|'re)\s+(?:definitely\s+|likely\s+|surely\s+|going to\s+)?(?:be\s+)?(?:approved|qualif(?:y|ied))\b/i },
-  { why: "promise", re: /\bguarantee[sd]?\b/i },
-  { why: "systems", re: /\b(?:HighLevel|GoHighLevel|GHL|CRM|custom fields?|webhooks?|Claude|Anthropic)\b/i },
+  // "Personal guarantee" is a real term in their loan papers; only a promise from us is blocked.
+  { why: "promise", re: /\b(?:we|i|cfo by design)\s+(?:can\s+)?guarantee\b|\bguaranteed\s+(?:approval|funding|results?|outcome)\b/i },
+  // A client may be named Claude, and a business may talk about its own CRM: only our own systems.
+  { why: "systems", re: /\b(?:HighLevel|GoHighLevel|GHL|LeadConnector|custom fields?|webhooks?|Anthropic)\b/i },
   { why: "jargon", re: /\b(?:Balanced Scorecard|OKRs?)\b/i },
 ];
 const SAFE = {
@@ -88,10 +112,11 @@ export function splitCards(text, audience, open, extras = {}) {
   }
   const rules = RULES[audience];
   const openIds = new Set(open.map((g) => g.id));
+  const allowed = new Set([...rules.cardTypes, ...(open.length ? ["asked"] : [])]);
   const cards = (Array.isArray(raw) ? raw : [])
     .map((c) => {
       const t = c && typeof c === "object" ? c.type : "";
-      if (!rules.cardTypes.includes(t)) return null;
+      if (!allowed.has(t)) return null;
       if (t === "answer_gap") {
         if (!openIds.has(c.gap_id)) return null;
         const g = gapById(c.gap_id);
@@ -105,6 +130,7 @@ export function splitCards(text, audience, open, extras = {}) {
         const cal = CALENDARS[c.calendar];
         return { type: t, calendar: c.calendar, calendar_id: cal.id, label: cal.name, why: clip(c.why, 200) };
       }
+      if (t === "asked") return openIds.has(c.gap_id) ? { type: t, gap_id: c.gap_id } : null;
       if (t === "upload") return clip(c.document, 120) ? { type: t, document: clip(c.document, 120), why: clip(c.why, 200) } : null;
       if (t === "send_referral") {
         const name = clip(c.name, 120);
@@ -126,8 +152,12 @@ export function splitCards(text, audience, open, extras = {}) {
       return null;
     })
     .filter(Boolean)
-    .slice(0, 2);
-  return { answer, cards };
+    // Card text reaches the person too: cleaned of identity numbers, and dropped if it breaks a rule.
+    .map((c) => redactDeep(c))
+    .filter((c) => !Object.entries(c).some(([k, v]) => typeof v === "string" && !["calendar_id", "field_id", "gap_id", "email"].includes(k) && neverHits(v).length));
+  // "asked" is not shown: it tells the portal which story question this reply asked, so it isn't asked again.
+  const asked = cards.find((c) => c.type === "asked")?.gap_id ?? null;
+  return { answer, cards: cards.filter((c) => c.type !== "asked").slice(0, 2), asked };
 }
 
 function gapsBlock(gaps) {
@@ -137,7 +167,8 @@ function gapsBlock(gaps) {
     return `- [${g.id}] ${g.question} (why: ${g.why}; ${how})`;
   });
   return `OPEN STORY QUESTIONS (ask at most one, only when it fits what they asked; when they answer, offer an answer_gap card with
-their words; "not sure" is fine and needs no card):\n${lines.join("\n")}`;
+their words; "not sure" is fine. Whenever you ask one, also add {"type":"asked","gap_id":"<id>"} to the cards so it
+isn't asked again; it doesn't count toward the 2 cards):\n${lines.join("\n")}`;
 }
 
 export async function handleGuide(request, env, { checkPassword, fetchImpl = fetch, fetchContact = fetchGhlContact }) {
@@ -159,6 +190,11 @@ export async function handleGuide(request, env, { checkPassword, fetchImpl = fet
   const contactId = asGuest ? String(pass.cid || "") : clean.contactId;
   if (!AUDIENCES.includes(audience) || audience === "team") return json({ success: false, error: "audience must be client, lead or affiliate" }, 400);
   if (asGuest && !contactId) return json({ success: false, error: "Pass has no contact" }, 401);
+
+  // Guests have a daily cap; staff previews don't.
+  if (asGuest && (await overDailyCap(env, audience, contactId))) {
+    return json({ success: false, error: "That's all the questions for today. Your CFO team can pick it up from here.", limited: true }, 429);
+  }
 
   let profile = {};
   let signals = [];
@@ -193,7 +229,7 @@ export async function handleGuide(request, env, { checkPassword, fetchImpl = fet
   if (!res.ok) return json({ success: false, error: `Claude API ${res.status}` }, 502);
   const data = await res.json().catch(() => null);
   const raw = (data?.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n").trim();
-  let { answer, cards } = splitCards(raw, audience, gaps, { textNumber: env.MYCFO_TEXT_NUMBER || "", partnerNumber });
+  let { answer, cards, asked } = splitCards(raw, audience, gaps, { textNumber: env.MYCFO_TEXT_NUMBER || "", partnerNumber });
   answer = redactText(answer);
   if (!answer) return json({ success: false, error: "Empty answer" }, 502);
   const hits = neverHits(answer);
@@ -202,6 +238,7 @@ export async function handleGuide(request, env, { checkPassword, fetchImpl = fet
     console.log(JSON.stringify({ event: "guide_blocked", audience, reasons: hits }));
     answer = SAFE[audience];
     cards = [SAFE_CARD[audience]];
+    asked = null; // the question in the blocked answer never reached them
   }
   return json({
     success: true,
@@ -209,6 +246,7 @@ export async function handleGuide(request, env, { checkPassword, fetchImpl = fet
     answer,
     cards,
     open_gaps: gaps.map((g) => ({ id: g.id, question: g.question, options: g.field?.type === "option" ? g.field.options : null })),
+    asked,
     blocked: hits,
   });
 }

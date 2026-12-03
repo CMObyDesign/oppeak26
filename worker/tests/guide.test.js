@@ -48,13 +48,22 @@ describe("gap map", () => {
 
 describe("never list", () => {
   it("lets a client's own numbers through", () => {
-    for (const t of ["Your biggest costs are fuel at $12,000.", "Your equipment loan is at 12% interest, $4,200 a month.", "Your invoicing workflow is slow."]) assert.deepEqual(neverHits(t), []);
+    for (const t of [
+      "Your biggest costs are fuel at $12,000.",
+      "Your equipment loan is at 12% interest, $4,200 a month.",
+      "Your invoicing workflow is slow.",
+      "The loan agreement has a personal guarantee from Brandon.",
+      "You can see $12,000 sitting in uncategorized expenses.",
+      "Claude, your CRM isn't tracking repeat customers yet.",
+    ]) assert.deepEqual(neverHits(t), [], t);
   });
   it("catches our prices, offered rates, promises, systems and jargon", () => {
     assert.deepEqual(neverHits("Our pricing is $397 a month."), ["price"]);
     assert.deepEqual(neverHits("Rates start around 8%."), ["rate"]);
     assert.deepEqual(neverHits("You could qualify for $250,000 at 9%."), ["rate"]);
     assert.deepEqual(neverHits("You will be approved."), ["promise"]);
+    assert.deepEqual(neverHits("We guarantee you'll get funded."), ["promise"]);
+    assert.deepEqual(neverHits("Guaranteed approval in 48 hours."), ["promise"]);
     assert.deepEqual(neverHits("I saved that in HighLevel."), ["systems"]);
     assert.deepEqual(neverHits("Your OKRs look good."), ["jargon"]);
   });
@@ -73,6 +82,19 @@ describe("cards", () => {
   it("drops a gap that isn't open, a wrong option, and a calendar the audience can't use", () => {
     const raw = `x<cards>[{"type":"answer_gap","gap_id":"spouse","answer":"a@b.co"},{"type":"answer_gap","gap_id":"timeline","answer":"soon"},{"type":"book_call","calendar":"business_health"}]</cards>`;
     assert.deepEqual(splitCards(raw, "client", open).cards, []);
+  });
+  it("drops a card whose text breaks a rule, and redacts the rest", () => {
+    const raw = `x<cards>[{"type":"book_call","calendar":"advisor","why":"rates start around 7%"},{"type":"upload","document":"Return with SSN 123-45-6789","why":"to check income"}]</cards>`;
+    const { cards } = splitCards(raw, "client", open);
+    assert.deepEqual(cards.map((c) => c.type), ["upload"]);
+    assert.equal(cards[0].document, "Return with SSN [SSN removed]");
+  });
+  it("reports which story question was asked, without showing it as a card", () => {
+    const raw = `Is there a deadline?<cards>[{"type":"asked","gap_id":"timeline"},{"type":"book_call","calendar":"advisor","why":"w"},{"type":"upload","document":"d"}]</cards>`;
+    const r = splitCards(raw, "client", open);
+    assert.equal(r.asked, "timeline");
+    assert.deepEqual(r.cards.map((c) => c.type), ["book_call", "upload"]);
+    assert.equal(splitCards(`x<cards>[{"type":"asked","gap_id":"spouse"}]</cards>`, "client", open).asked, null);
   });
   it("cleans an SSN out of an answer and a question to the team", () => {
     const raw = `x<cards>[{"type":"answer_gap","gap_id":"other_assets","answer":"House, deed has SSN 123-45-6789"},{"type":"ask_team","question":"My SSN is 123-45-6789, can you check?"}]</cards>`;
@@ -125,6 +147,33 @@ describe("guest passes", () => {
 });
 
 describe("guide route", () => {
+  it("a client pass reaches the guide through the worker", async () => {
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async (url) =>
+      String(url).includes("anthropic")
+        ? new Response(JSON.stringify({ content: [{ type: "text", text: "Your next step is the IRS plan." }] }), { status: 200 })
+        : new Response(JSON.stringify({ contact: { id: "contact_1", tags: [], customFields: [] } }), { status: 200 });
+    try {
+      const res = await worker.fetch(req("/asksolomon/guide", await passFor("client"), { messages: [{ role: "user", content: "What's next?" }] }), { ...env, GHL_API_KEY: "g" }, {});
+      const j = await res.json();
+      assert.equal(res.status, 200, JSON.stringify(j));
+      assert.equal(j.audience, "client");
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+  it("stops a guest past the daily cap, but not a staff preview", async () => {
+    let n = 0;
+    const db = { prepare: () => ({ bind: () => ({ first: async () => ({ count: ++n }) }) }) };
+    const capEnv = { ...env, SOLOMON_DB: db, GUIDE_DAILY_LIMIT_LEAD: "1" };
+    const run = async () => {
+      const r = req("/asksolomon/guide", await passFor("lead"), { messages: [{ role: "user", content: "x" }] });
+      assert.equal(await gatePortalPass(r, capEnv), null);
+      return handleGuide(r, capEnv, { checkPassword: () => false, fetchImpl: async () => new Response(JSON.stringify({ content: [{ type: "text", text: "ok" }] })), fetchContact: async () => ({ contact: { tags: [], customFields: [] } }) });
+    };
+    assert.equal((await run()).status, 200);
+    assert.equal((await run()).status, 429);
+  });
   const contact = { id: "contact_1", tags: ["debt_restructure_opp"], customFields: [{ id: FIELD_IDS.married, value: "Yes" }] };
   const fetchContact = async () => ({ contact });
   const claude = (text, seen) => async (_url, init) => {
