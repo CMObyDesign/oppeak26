@@ -51,4 +51,17 @@ describe("staff ask", () => {
     assert.equal(res.status, 503);
     assert.match((await res.json()).error, /ANTHROPIC_API_KEY/);
   });
+
+  it("splits proposals off the answer and keeps only well-formed ones, at most 3", async () => {
+    const { splitProposals } = await import("../src/staff_ask.js");
+    const r = splitProposals('Verify revenue from the 2025 return.\n<proposals>[{"type":"verify_number","metric_id":"revenue_ttm","candidate_id":12,"why":"filed"},{"type":"send_email","to":"x"},{"type":"not_available","metric_id":"ar_aging"},{"type":"add_note","text":"Ask about Ortiz"},{"type":"run_review","scope":"all"},{"type":"client_list","metric_id":"debt_terms"}]</proposals>');
+    assert.equal(r.answer, "Verify revenue from the 2025 return.");
+    assert.deepEqual(r.proposals.map((p) => p.type), ["verify_number", "add_note", "run_review"]);
+    assert.deepEqual(splitProposals("No changes.").proposals, []);
+    const f = splitProposals('Verify it.\n```json\n<proposals>[{"type":"verify_number","metric_id":"revenue_ttm","candidate_id":"#4812"}]</proposals>\n```');
+    assert.equal(f.answer, "Verify it.");
+    assert.equal(f.proposals[0].candidate_id, 4812);
+    assert.deepEqual(splitProposals('Half <proposals>[{"type":"add_note"').proposals, []);
+    assert.equal(splitProposals('Half <proposals>[{"type":"add_note"').answer, "Half");
+  });
 });

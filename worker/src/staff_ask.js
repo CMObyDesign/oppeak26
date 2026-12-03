@@ -30,6 +30,19 @@ How to answer:
   ("Verify" on that number, "Confirm" on that fact) rather than treating a suggestion as settled.
 - Team notes are internal. Never put them, or blunt internal wording, in anything client-facing.
 - Loan size, rate and term stay blank until a lender gives them.
+
+Proposing a change (BGA workspace only, when the team member asks for a change or it would clearly help):
+- You never change anything yourself. You may propose up to 3 changes; a person clicks Apply on each.
+- Use only the ids shown in the context: a number's id in [brackets], a figure's #id, a fact's key in [brackets].
+- Never propose verifying a projection. Propose one conflicting number at a time.
+- Never propose sending anything to the client; "client_list" only adds an item to the client's request list.
+- In your text, say what you propose and why in one line each; never say it is done.
+- Put the proposals at the very end, exactly like this, and nothing after it:
+<proposals>[{"type":"verify_number","metric_id":"revenue_ttm","candidate_id":123,"why":"filed 2025 return"}]</proposals>
+Allowed types and fields:
+  verify_number {metric_id, candidate_id, why} · not_available {metric_id, reason} ·
+  confirm_fact {key, answer (leave out to confirm the suggestion as it stands), why} ·
+  client_list {metric_id} · add_note {text} · run_review {scope: "new" | "failed" | "all"}
 - For financial, tax, legal or lending judgement, don't give a final answer: say it's something to
   review with the team or Miguel.
 - If asked to draft something client-facing, keep it plain and avoid the terms "Balanced Scorecard"
@@ -97,7 +110,42 @@ export async function handleStaffAsk(request, env, { checkPassword, fetchImpl = 
     return json({ success: false, error: `Claude API ${res.status}: ${detail.slice(0, 200)}` }, 502);
   }
   const data = await res.json().catch(() => null);
-  const answer = (data?.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n").trim();
+  const raw = (data?.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n").trim();
+  const { answer, proposals } = splitProposals(raw);
   if (!answer) return json({ success: false, error: "Empty answer" }, 502);
-  return json({ success: true, answer, usage: data?.usage ? { input: data.usage.input_tokens, output: data.usage.output_tokens } : null });
+  return json({ success: true, answer, proposals, usage: data?.usage ? { input: data.usage.input_tokens, output: data.usage.output_tokens } : null });
+}
+
+const ID = /^[a-z][a-z0-9_]{1,40}$/;
+const clip = (v, n) => (typeof v === "string" ? v.trim().slice(0, n) : "");
+// A figure id as the briefing shows it ("#123") or as a number.
+const figId = (v) => { const n = typeof v === "number" ? v : Number(String(v ?? "").replace(/^#/, "")); return Number.isInteger(n) && n > 0 ? n : null; };
+/**
+ * Takes the <proposals> block off the end of an answer and keeps only well-formed proposals (at most 3).
+ * Nothing here applies anything: the portal checks each one against the case again and a person clicks Apply.
+ */
+export function splitProposals(text) {
+  const m = String(text).match(/<proposals>([\s\S]*?)(<\/proposals>|$)/);
+  if (!m) return { answer: String(text).trim(), proposals: [] };
+  const answer = String(text).slice(0, m.index).replace(/```(?:json)?\s*$/i, "").trim();
+  let list = [];
+  try {
+    list = JSON.parse(m[1]);
+  } catch {
+    return { answer, proposals: [] }; // an unfinished or broken block is dropped
+  }
+  const proposals = (Array.isArray(list) ? list : [])
+    .map((p) => {
+      const t = p && typeof p === "object" ? p.type : "";
+      if (t === "verify_number" && ID.test(p.metric_id) && figId(p.candidate_id)) return { type: t, metric_id: p.metric_id, candidate_id: figId(p.candidate_id), why: clip(p.why, 200) };
+      if (t === "not_available" && ID.test(p.metric_id) && clip(p.reason, 300)) return { type: t, metric_id: p.metric_id, reason: clip(p.reason, 300) };
+      if (t === "confirm_fact" && ID.test(p.key)) return { type: t, key: p.key, answer: clip(p.answer, 2000), why: clip(p.why, 200) };
+      if (t === "client_list" && ID.test(p.metric_id)) return { type: t, metric_id: p.metric_id };
+      if (t === "add_note" && clip(p.text, 2000)) return { type: t, text: clip(p.text, 2000) };
+      if (t === "run_review" && ["new", "failed", "all"].includes(p.scope)) return { type: t, scope: p.scope };
+      return null;
+    })
+    .filter(Boolean)
+    .slice(0, 3);
+  return { answer, proposals };
 }
