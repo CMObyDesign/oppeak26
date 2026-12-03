@@ -85,7 +85,7 @@ describe("case workspace: read-doc", () => {
     assert.deepEqual(r.candidates.map((c) => [c.page, c.location, c.period_type]), [
       [4, "Schedule C, line 1", "full_year"],
       [2, "top", "unknown"], // a page sent as "2" is read as 2
-      [null, "", "part_year"], // a page that isn't a whole number is dropped, and its location with it
+      [null, "top", "part_year"], // a page that isn't a whole number is dropped; the location stays (a CSV has no pages)
       [null, "", "forecast"], // a projection with no period type is a forecast
     ]);
   });
