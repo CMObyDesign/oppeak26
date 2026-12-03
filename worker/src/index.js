@@ -104,6 +104,7 @@ import { handleWorkspaceRoadmap } from "./bga_copilot/case_roadmap.js";
 import { handleWorkspaceRedteam, handleWorkspacePrep } from "./bga_copilot/case_deliver.js";
 import { handleReadOnline } from "./bga_copilot/case_online.js";
 import { handleStaffAsk } from "./staff_ask.js";
+import { bgaStatusUpdate } from "./bga_status.js";
 
 // Versioning for canonical records (Phase 1 architecture — see
 // docs/SOLOMON_ARCHITECTURE.md and docs/CLOUDFLARE_DATA_MODEL.md). Each
@@ -6772,6 +6773,16 @@ async function handleGHLSurveyWebhook(request, env, ctx, requestUrl) {
       minExpected: completeness.minExpected,
       identityCheck: !!completeness.identityCheck,
     }, 409);
+  }
+  // The $297 answers are in: BGA Status moves forward to "Answers in" (never back, never for a case study).
+  // Runs alongside the report; a HighLevel hiccup only means the stage isn't set.
+  if (tier === "paid_297" && !dryRun) {
+    const statusFields = bgaStatusUpdate(contact, "Answers in");
+    if (statusFields) {
+      ctx?.waitUntil?.(updateGHLContact(contact.id, statusFields, env).then((ok) => {
+        if (!ok) console.warn(`[from-ghl-survey] BGA Status not set for ${contact.id}`);
+      }).catch((err) => console.warn(`[from-ghl-survey] BGA Status: ${err?.message || err}`)));
+    }
   }
   if (completeness.partial) {
     console.warn(`[from-ghl-survey] allowPartial=true — proceeding with ${completeness.answersSeen} intake answer(s) for contact ${contact.id}; Solomon's INCOMPLETE INTAKE rules take over.`);
