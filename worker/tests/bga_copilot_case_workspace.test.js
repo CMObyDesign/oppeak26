@@ -62,7 +62,7 @@ describe("case workspace: read-doc", () => {
   it("takes exactly one PDF or CSV", () => {
     assert.match(cleanReadDocBody({ document: PDF }).error, /contactId/);
     assert.match(cleanReadDocBody({ contactId: "c" }).error, /documents required/);
-    assert.match(cleanReadDocBody({ contactId: "c", document: { filename: "a.png", mime_type: "image/png" } }).error, /PDF and CSV/);
+    assert.match(cleanReadDocBody({ contactId: "c", document: { filename: "a.png", mime_type: "image/png" } }).error, /PDF, CSV and photo/);
     assert.equal(cleanReadDocBody({ contactId: "c", document: PDF }).document.kind, "pdf");
   });
 

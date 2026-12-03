@@ -34,7 +34,7 @@ describe("draft-intake", () => {
     assert.match(cleanDraftIntakeBody({ questions: Q, documents: DOCS }).error, /contactId/);
     assert.match(cleanDraftIntakeBody({ contactId: "c", documents: DOCS }).error, /questions/);
     assert.match(cleanDraftIntakeBody({ contactId: "c", questions: Q, documents: [] }).error, /documents/);
-    assert.match(cleanDraftIntakeBody({ contactId: "c", questions: Q, documents: [{ filename: "x.png", mime_type: "image/png" }] }).error, /PDF and CSV/);
+    assert.match(cleanDraftIntakeBody({ contactId: "c", questions: Q, documents: [{ filename: "x.png", mime_type: "image/png" }] }).error, /PDF, CSV and photo/);
     assert.match(cleanDraftIntakeBody({ contactId: "c", questions: Q, documents: Array(9).fill(DOCS[1]) }).error, /At most 8/);
     assert.equal(cleanDraftIntakeBody({ contactId: "c", questions: Q, documents: DOCS }).documents.length, 2);
   });
