@@ -32,7 +32,12 @@ describe("gap map", () => {
     assert.ok(!openGaps({ audience: "client", limit: 9 }).some((g) => g.id === "key_person_risk"));
     assert.ok(openGaps({ audience: "client", answered: ["key_people"], limit: 9 }).some((g) => g.id === "key_person_risk"));
     assert.ok(openGaps({ audience: "client", profile: { vital_operations: "Red" }, limit: 9 }).some((g) => g.id === "ops_bottleneck"));
-    assert.deepEqual(checkGapAnswer("key_people", "Dev runs crews and fuel; Ana does the books"), { destination: "note", value: "Dev runs crews and fuel; Ana does the books" });
+    assert.deepEqual(checkGapAnswer("key_people", "Dev runs crews and fuel; Ana does the books"), { key: "key_people", field_id: FIELD_IDS.key_people, value: "Dev runs crews and fuel; Ana does the books" });
+    // Onboarding already answered it: Solomon doesn't ask, and the 30-days-out question opens.
+    const after = openGaps({ audience: "client", profile: { key_people: "Dev: crews. Ana: books." }, limit: 9 }).map((g) => g.id);
+    assert.ok(!after.includes("key_people"));
+    assert.ok(after.includes("key_person_risk"));
+    assert.ok(!openGaps({ audience: "client", profile: { operations_bottleneck: "Permits", vital_operations: "Red" }, limit: 9 }).some((g) => g.id === "ops_bottleneck"));
     assert.ok(!openGaps({ audience: "lead", limit: 9 }).some((g) => g.id === "key_people"));
   });
   it("keeps the co-signer question for a sole owner", () => {
@@ -152,6 +157,18 @@ describe("cards", () => {
     assert.equal(us.cards[0].phone, "5552103000");
     const none = splitCards(`x<cards>[{"type":"text_line"}]</cards>`, "affiliate", []);
     assert.equal(none.cards[0].ready, false);
+  });
+});
+
+describe("who runs what", () => {
+  it("lists only answered fields, cleaned, with their onboarding labels", async () => {
+    const { driversBlock } = await import("../src/guide/guide.js");
+    const b = driversBlock({ key_people: "Dev runs crews", vital_owner_money: "Ana", books_contact: "Ana, SSN 123-45-6789", goal_obstacle: "" });
+    assert.match(b, /Key people and what each runs: Dev runs crews/);
+    assert.match(b, /Owns the Money vital sign: Ana/);
+    assert.match(b, /Handles the books: Ana, SSN \[SSN removed\]/);
+    assert.doesNotMatch(b, /stopped them/);
+    assert.equal(driversBlock({}), "WHO RUNS WHAT: nothing recorded yet.");
   });
 });
 

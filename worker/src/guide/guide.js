@@ -15,7 +15,7 @@ import { redactDeep, redactText } from "../bga_copilot/redact.js";
 import { portalPassFor } from "../portal_pass.js";
 import { dbFromEnv } from "../db.js";
 import { AUDIENCES, CALENDARS, GUIDE_ROLES, RULES, systemFor } from "./audiences.js";
-import { FIELD_IDS, GAP_FIELD_KEYS, checkGapAnswer, gapById, openGaps } from "./gap_map.js";
+import { DRIVER_FIELDS, FIELD_IDS, GAP_FIELD_KEYS, checkGapAnswer, gapById, openGaps } from "./gap_map.js";
 
 const MAX_MESSAGES = 20;
 const MAX_MESSAGE_CHARS = 2000;
@@ -173,6 +173,14 @@ export function splitCards(text, audience, open, extras = {}) {
   return { answer, cards: cards.filter((c) => c.type !== "asked").slice(0, 2), asked };
 }
 
+/** Who runs what: the onboarding answers about their people and operations, their own words, cleaned. */
+export function driversBlock(profile) {
+  const lines = DRIVER_FIELDS.filter(([k]) => String(profile[k] ?? "").trim()).map(([k, label]) => `- ${label}: ${redactText(String(profile[k]).trim().slice(0, 600))}`);
+  return lines.length
+    ? `WHO RUNS WHAT (their own answers; use them to say what drives a number and who to ask):\n${lines.join("\n")}`
+    : "WHO RUNS WHAT: nothing recorded yet.";
+}
+
 function gapsBlock(gaps) {
   if (!gaps.length) return "OPEN STORY QUESTIONS: none right now.";
   const lines = gaps.map((g) => {
@@ -182,7 +190,9 @@ function gapsBlock(gaps) {
         ? `answer one of: ${g.field.options.join(" | ")}`
         : g.field.type === "note"
           ? "their answer in their words goes to their advisor as a note"
-          : `answer as ${g.field.type}`;
+          : g.field.type === "long"
+            ? "answer in their own words (a few sentences is fine)"
+            : `answer as ${g.field.type}`;
     return `- [${g.id}] ${g.question} (why: ${g.why}; ${how})`;
   });
   return `OPEN STORY QUESTIONS (ask at most one, only when it fits what they asked; when they answer, offer an answer_gap card with
@@ -224,7 +234,7 @@ export async function handleGuide(request, env, { checkPassword, fetchImpl = fet
     if (audience === "affiliate") {
       partnerNumber = String(readCustomField(contact, "partner_number", { partner_number: "ZgOqzun1vdOPyeJUUPdl" }) || "").replace(/[^\w-]/g, "").slice(0, 20);
     } else {
-      for (const k of GAP_FIELD_KEYS) profile[k] = readCustomField(contact, k, FIELD_IDS);
+      for (const k of new Set([...GAP_FIELD_KEYS, ...DRIVER_FIELDS.map(([key]) => key)])) profile[k] = readCustomField(contact, k, FIELD_IDS);
       signals = tagsToSignals(Array.isArray(contact.tags) ? contact.tags : []).signals;
     }
   }
@@ -233,6 +243,7 @@ export async function handleGuide(request, env, { checkPassword, fetchImpl = fet
   const system = [
     { type: "text", text: systemFor(audience) },
     { type: "text", text: `<context>\n${clean.context || "(nothing else about them yet)"}\n</context>`, cache_control: { type: "ephemeral" } },
+    { type: "text", text: driversBlock(profile) },
     { type: "text", text: gapsBlock(gaps) },
   ];
   let res;
