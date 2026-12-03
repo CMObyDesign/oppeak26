@@ -97,7 +97,8 @@ import { normalizeContactFields, flatNormalized } from "./normalize.js";
 import { deriveMetrics } from "./derived.js";
 import { buildFactsForPrompt, validateStructuredFindings } from "./findings.js";
 import { claimsPaid47V2, validatePaid47V2, buildRegenerationNudge } from "./paid47_v2.js";
-import { gatePortalPass, portalPassFor } from "./portal_pass.js";
+import { gatePortalPass, isStaffPass, portalPassFor } from "./portal_pass.js";
+import { handleGuide } from "./guide/guide.js";
 import { handleDraftIntake } from "./bga_copilot/draft_intake.js";
 import { handleReadDoc, handleBuildBase } from "./bga_copilot/case_workspace.js";
 import { handleWorkspaceRoadmap } from "./bga_copilot/case_roadmap.js";
@@ -5540,8 +5541,10 @@ async function upsertGHLContactByEmail(email, extras, env) {
 // Comparison is constant-time (safeEqual) — security review 2026-11-19.
 // Both candidates are always checked so timing doesn't reveal which matched.
 function checkConsolePassword(request, env) {
-  // A CFO Portal staff pass already verified (and allowlisted) by gatePortalPass for this request.
-  if (portalPassFor(request)) return true;
+  // A CFO Portal staff pass already verified (and allowlisted) by gatePortalPass for this request. A client,
+  // lead or affiliate pass is never console access.
+  const pass = portalPassFor(request);
+  if (pass) return isStaffPass(pass);
   const provided = request.headers.get("x-console-password");
   if (!provided) return false;
   const pwOk = Boolean(env.CONSOLE_PASSWORD) && safeEqual(provided, env.CONSOLE_PASSWORD);
@@ -8711,6 +8714,9 @@ async function routeFetch(request, env, ctx) {
     }
     if (path === "/asksolomon/ask") {
       return handleStaffAsk(request, env, { checkPassword: checkConsolePassword });
+    }
+    if (path === "/asksolomon/guide") {
+      return handleGuide(request, env, { checkPassword: checkConsolePassword });
     }
     if (path === "/asksolomon/case/load") {
       return handleCaseLoad(request, env, { checkPassword: checkConsolePassword });

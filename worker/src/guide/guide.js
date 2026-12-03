@@ -1,0 +1,271 @@
+// POST /asksolomon/guide: Solomon for clients, leads and affiliates.
+// Spec: client-portal-rebuild/specs/SOLOMON_AUDIENCES_AND_GAPS.md.
+//
+// Who is asking decides the rules, never the browser: a client or lead pass from the CFO Portal, or an
+// affiliate pass from the Back Office, names the audience and the contact (portal_pass.js). Staff may
+// preview an audience with the console password or a staff pass.
+//
+// Answers only. It never writes anything: cards are offers the person taps, and the portal or the Back
+// Office checks each one again before doing it. Every answer is cleaned of identity numbers and checked
+// for prices, rates, approval promises and system names before it leaves.
+
+import { fetchGhlContact, readCustomField } from "../bga_copilot/case_handlers.js";
+import { tagsToSignals } from "../bga_copilot/signals.js";
+import { redactDeep, redactText } from "../bga_copilot/redact.js";
+import { portalPassFor } from "../portal_pass.js";
+import { dbFromEnv } from "../db.js";
+import { AUDIENCES, CALENDARS, GUIDE_ROLES, RULES, systemFor } from "./audiences.js";
+import { FIELD_IDS, GAP_FIELD_KEYS, checkGapAnswer, gapById, openGaps } from "./gap_map.js";
+
+const MAX_MESSAGES = 20;
+const MAX_MESSAGE_CHARS = 2000;
+const MAX_CONTEXT_CHARS = 30000;
+const HINTS = new Set(["capital_goal", "revenue_mismatch", "has_equipment"]);
+// Questions a day per person (TRIAL_RULES: Solomon has a cap). Counted in the rate_limits table
+// (migrations/0010). Fails open, like the audit limiter, if the table isn't there.
+const DAILY_DEFAULT = { client: 40, lead: 10, affiliate: 40 };
+
+export async function overDailyCap(env, audience, contactId) {
+  const db = dbFromEnv(env);
+  if (!db || !contactId) return false;
+  const limit = Number.parseInt(env[`GUIDE_DAILY_LIMIT_${audience.toUpperCase()}`], 10) || DAILY_DEFAULT[audience] || 10;
+  const now = Math.floor(Date.now() / 1000);
+  const day = now - (now % 86400);
+  try {
+    const row = await db
+      .prepare("INSERT INTO rate_limits (bucket_key, count, expires_at) VALUES (?1, 1, ?2) ON CONFLICT(bucket_key) DO UPDATE SET count = count + 1 RETURNING count")
+      .bind(`guide|${audience}|${contactId}|${day}`, day + 86400)
+      .first();
+    return Number(row?.count || 0) > limit;
+  } catch (err) {
+    console.warn(`[guide] daily cap check failed, allowing: ${err?.message || err}`);
+    return false;
+  }
+}
+
+function json(body, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+}
+const clip = (v, n) => (typeof v === "string" ? v.trim().slice(0, n) : "");
+const list = (v, n, re) => (Array.isArray(v) ? v : []).map((x) => clip(x, 60)).filter((x) => x && (!re || re.test(x))).slice(0, n);
+
+export function cleanGuideBody(body) {
+  if (!body || typeof body !== "object") return { error: "Invalid body" };
+  const raw = Array.isArray(body.messages) ? body.messages : [];
+  if (!raw.length) return { error: "messages required" };
+  const messages = raw.slice(-MAX_MESSAGES).map((m) => ({ role: m && m.role === "assistant" ? "assistant" : "user", content: String((m && m.content) || "").slice(0, MAX_MESSAGE_CHARS) }));
+  if (messages[messages.length - 1].role !== "user" || !messages[messages.length - 1].content.trim()) return { error: "The last message must be the question" };
+  while (messages.length && messages[0].role !== "user") messages.shift();
+  return {
+    messages,
+    context: typeof body.context === "string" ? body.context.slice(0, MAX_CONTEXT_CHARS) : "",
+    hints: list(body.hints, 10).filter((h) => HINTS.has(h)),
+    services: list(body.services, 20, /^[a-z_]+$/),
+    answered: list(body.answered, 20, /^[a-z_]+$/),
+    audience: typeof body.audience === "string" ? body.audience : "",
+    contactId: clip(body.contactId, 40),
+  };
+}
+
+// ---- what may never reach a client, lead or affiliate ----
+// A client's own numbers (their costs, their loan's rate) are facts from their file and may be said. What
+// may not: our prices, rates or terms offered on a program, approval promises, and the systems behind it.
+const NEVER = [
+  // Our pricing only: a client's own bank fee or software subscription is a fact from their file.
+  { why: "price", re: /\b(?:our|cfo by design'?s?)\s+(?:prices?|pricing|fees?|subscriptions?|retainers?|packages?|plans?|services?)\b[^.\n]{0,40}\$\s?\d/i },
+  { why: "price", re: /\b(?:the\s+)?(?:bga|business growth analysis|cfo bundle|membership|retainer|consultation|deep dive)\s+(?:costs?|is|runs|starts at|price is)\b[^.\n]{0,20}\$\s?\d/i },
+  { why: "price", re: /\bcosts?\s+\$\s?\d[\d,]*(?:\.\d{2})?\s+to\s+(?:join|start|sign up|enroll|get started)\b/i },
+  { why: "price", re: /\$\s?\d[\d,]*(?:\.\d{2})?\s*(?:\/\s*mo\b|per month|a month|monthly)[^.\n]{0,30}\b(?:for (?:our|the|this) (?:service|program|plan|bundle)|to (?:join|start|sign up))/i },
+  { why: "rate", re: /\b(?:rates?|apr|terms?)\s+(?:start(?:ing)?|as low as|from|around|of about|between)\b[^.\n]{0,20}\d/i },
+  // Stated as our own offer ("Our rate is 8% APR", "We offer a 12-month term"). A client's own loan ("your loan
+  // is at 12%") is not "our" or "we".
+  { why: "rate", re: /\bour\s+(?:rates?|apr|terms?|programs?|loans?|financing)\b[^.\n]{0,30}(?:\d{1,2}(?:\.\d+)?\s?%|\d{1,3}[- ](?:month|year)|\$\s?\d)/i },
+  { why: "rate", re: /\bwe\s+(?:can\s+|could\s+)?(?:offer|provide|lend|fund|charge)\b[^.\n]{0,40}(?:\d{1,2}(?:\.\d+)?\s?%|\d{1,3}[- ](?:month|year)|\$\s?\d)/i },
+  { why: "rate", re: /\b(?:you|they|your client)\s+(?:could|can|would|will|might)\s+(?:get|qualify for|be offered|borrow)\b[^.\n]{0,40}(?:\d{1,2}(?:\.\d+)?\s?%|\$\s?\d)/i },
+  { why: "promise", re: /\b(?:you|they|your client)(?:'ll| will| are|'re)\s+(?:definitely\s+|likely\s+|surely\s+|going to\s+)?(?:be\s+)?(?:approved|qualif(?:y|ied))\b/i },
+  // "Personal guarantee" is a real term in their loan papers; only a promise from us is blocked.
+  { why: "promise", re: /\b(?:we|i|cfo by design)\s+(?:can\s+)?guarantee\b|\bguaranteed\s+(?:approval|funding|results?|outcome)\b/i },
+  // A client may be named Claude, and a business may talk about its own CRM: only our own systems.
+  { why: "systems", re: /\b(?:HighLevel|GoHighLevel|GHL|LeadConnector|custom fields?|webhooks?|Anthropic)\b/i },
+  { why: "jargon", re: /\b(?:Balanced Scorecard|OKRs?)\b/i },
+];
+const SAFE = {
+  client: "That one is for your CFO team: the details depend on your full file and, for funding, on underwriting. Want me to set up a call with your advisor?",
+  lead: "That one is for our team: the details depend on your full file and, for funding, on underwriting. Want to book a short call?",
+  affiliate: "Those details are handled by underwriting once your referral comes in. Send the referral and the team takes it from there.",
+};
+const SAFE_CARD = {
+  client: { type: "book_call", calendar: "advisor", calendar_id: CALENDARS.advisor.id, label: CALENDARS.advisor.name, why: "to go over the details with your advisor" },
+  lead: { type: "book_call", calendar: "consult_support", calendar_id: CALENDARS.consult_support.id, label: CALENDARS.consult_support.name, why: "to go over the details with our team" },
+  affiliate: { type: "book_call", calendar: "consult_support", calendar_id: CALENDARS.consult_support.id, label: CALENDARS.consult_support.name, why: "to talk through how to refer" },
+};
+
+/** Returns the reasons an answer can't go out as written (empty when it can). */
+export function neverHits(text) {
+  return [...new Set(NEVER.filter((n) => n.re.test(text)).map((n) => n.why))];
+}
+
+// ---- cards ----
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export function splitCards(text, audience, open, extras = {}) {
+  const m = String(text).match(/<cards>([\s\S]*?)(<\/cards>|$)/);
+  const answer = (m ? String(text).slice(0, m.index) : String(text)).replace(/```(?:json)?\s*$/i, "").trim();
+  if (!m) return { answer, cards: [] };
+  let raw = [];
+  try {
+    raw = JSON.parse(m[1]);
+  } catch {
+    return { answer, cards: [] };
+  }
+  const rules = RULES[audience];
+  const openIds = new Set(open.map((g) => g.id));
+  const allowed = new Set([...rules.cardTypes, ...(open.length ? ["asked"] : [])]);
+  const cards = (Array.isArray(raw) ? raw : [])
+    .map((c) => {
+      const t = c && typeof c === "object" ? c.type : "";
+      if (!allowed.has(t)) return null;
+      if (t === "answer_gap") {
+        if (!openIds.has(c.gap_id)) return null;
+        const g = gapById(c.gap_id);
+        const ok = checkGapAnswer(c.gap_id, redactText(String(c.answer ?? "")));
+        if (ok.error) return null;
+        return ok.destination === "note"
+          ? { type: t, gap_id: g.id, question: g.question, destination: "note", value: ok.value }
+          : { type: t, gap_id: g.id, question: g.question, destination: "field", field_id: ok.field_id, value: ok.value };
+      }
+      if (t === "ask_team") return clip(c.question, 1000) ? { type: t, question: redactText(clip(c.question, 1000)) } : null;
+      if (t === "book_call") {
+        if (!rules.calendars.includes(c.calendar)) return null;
+        const cal = CALENDARS[c.calendar];
+        return { type: t, calendar: c.calendar, calendar_id: cal.id, label: cal.name, why: clip(c.why, 200) };
+      }
+      if (t === "asked") return openIds.has(c.gap_id) ? { type: t, gap_id: c.gap_id } : null;
+      if (t === "upload") return clip(c.document, 120) ? { type: t, document: clip(c.document, 120), why: clip(c.why, 200) } : null;
+      if (t === "send_referral") {
+        const name = clip(c.name, 120);
+        const email = clip(c.email, 200);
+        if (!name || !EMAIL.test(email)) return null;
+        // US numbers only (Liz, Dec 3): anyone else is reached by email. 10 digits, or 11 starting with 1.
+        const digits = String(c.phone ?? "").replace(/\D/g, "");
+        const us = digits.length === 11 && digits.startsWith("1") ? digits.slice(1) : digits;
+        const phone = /^[2-9]\d{9}$/.test(us) ? us : "";
+        return { type: t, name, email, phone, goal: redactText(clip(c.goal, 300)) };
+      }
+      if (t === "text_line") {
+        const n = extras.textNumber;
+        const p = extras.partnerNumber ? ` ${extras.partnerNumber}` : "";
+        return {
+          type: t,
+          keyword: `MYCFO${p}`,
+          text: n ? `Text MYCFO${p} to ${n} and the CFO by Design team will reach out.` : "",
+          ready: Boolean(n), // the number is decision D12; until it's set the Back Office shows the referral form
+        };
+      }
+      return null;
+    })
+    .filter(Boolean)
+    // Card text reaches the person too: cleaned of identity numbers, and dropped if it breaks a rule.
+    // The referral's phone (US, 10 digits) and email were checked above and are kept as they are.
+    .map((c) => (c.type === "send_referral" ? { ...redactDeep(c), phone: c.phone, email: c.email } : redactDeep(c)))
+    .filter((c) => !Object.entries(c).some(([k, v]) => typeof v === "string" && !["calendar_id", "field_id", "gap_id", "email"].includes(k) && neverHits(v).length));
+  // "asked" is not shown: it tells the portal which story question this reply asked, so it isn't asked again.
+  const asked = cards.find((c) => c.type === "asked")?.gap_id ?? null;
+  return { answer, cards: cards.filter((c) => c.type !== "asked").slice(0, 2), asked };
+}
+
+function gapsBlock(gaps) {
+  if (!gaps.length) return "OPEN STORY QUESTIONS: none right now.";
+  const lines = gaps.map((g) => {
+    const how = !g.field
+      ? "answered by a call or a question to the team, not a card"
+      : g.field.type === "option"
+        ? `answer one of: ${g.field.options.join(" | ")}`
+        : g.field.type === "note"
+          ? "their answer in their words goes to their advisor as a note"
+          : `answer as ${g.field.type}`;
+    return `- [${g.id}] ${g.question} (why: ${g.why}; ${how})`;
+  });
+  return `OPEN STORY QUESTIONS (ask at most one, only when it fits what they asked; when they answer, offer an answer_gap card with
+their words; "not sure" is fine. Whenever you ask one, also add {"type":"asked","gap_id":"<id>"} to the cards so it
+isn't asked again; it doesn't count toward the 2 cards):\n${lines.join("\n")}`;
+}
+
+export async function handleGuide(request, env, { checkPassword, fetchImpl = fetch, fetchContact = fetchGhlContact }) {
+  const pass = portalPassFor(request);
+  const asGuest = pass && GUIDE_ROLES.has(pass.role);
+  if (!asGuest && !checkPassword(request, env)) return json({ success: false, error: "Unauthorized" }, 401);
+  if (!env.ANTHROPIC_API_KEY) return json({ success: false, error: "ANTHROPIC_API_KEY not configured" }, 503);
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ success: false, error: "Invalid JSON body" }, 400);
+  }
+  const clean = cleanGuideBody(body);
+  if (clean.error) return json({ success: false, error: clean.error }, 400);
+
+  // A guest pass decides the audience and the contact; staff choose them only to preview.
+  const audience = asGuest ? pass.role : clean.audience;
+  const contactId = asGuest ? String(pass.cid || "") : clean.contactId;
+  if (!AUDIENCES.includes(audience) || audience === "team") return json({ success: false, error: "audience must be client, lead or affiliate" }, 400);
+  if (asGuest && !contactId) return json({ success: false, error: "Pass has no contact" }, 401);
+
+  // Guests have a daily cap; staff previews don't.
+  if (asGuest && (await overDailyCap(env, audience, contactId))) {
+    return json({ success: false, error: "That's all the questions for today. Your CFO team can pick it up from here.", limited: true }, 429);
+  }
+
+  let profile = {};
+  let signals = [];
+  let partnerNumber = "";
+  if (contactId) {
+    const { contact } = await fetchContact(contactId, env);
+    if (!contact) return json({ success: false, error: "Contact not found" }, 404);
+    if (audience === "affiliate") {
+      partnerNumber = String(readCustomField(contact, "partner_number", { partner_number: "ZgOqzun1vdOPyeJUUPdl" }) || "").replace(/[^\w-]/g, "").slice(0, 20);
+    } else {
+      for (const k of GAP_FIELD_KEYS) profile[k] = readCustomField(contact, k, FIELD_IDS);
+      signals = tagsToSignals(Array.isArray(contact.tags) ? contact.tags : []).signals;
+    }
+  }
+  const gaps = audience === "affiliate" ? [] : openGaps({ audience, profile, signals, hints: clean.hints, services: clean.services, answered: clean.answered });
+
+  const system = [
+    { type: "text", text: systemFor(audience) },
+    { type: "text", text: `<context>\n${clean.context || "(nothing else about them yet)"}\n</context>`, cache_control: { type: "ephemeral" } },
+    { type: "text", text: gapsBlock(gaps) },
+  ];
+  let res;
+  try {
+    res = await fetchImpl("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": env.ANTHROPIC_VERSION || "2023-06-01" },
+      body: JSON.stringify({ model: env.CLAUDE_MODEL || "claude-sonnet-4-6", max_tokens: 1200, system, messages: clean.messages }),
+    });
+  } catch (err) {
+    return json({ success: false, error: `Claude fetch failed: ${err?.message || err}` }, 502);
+  }
+  if (!res.ok) return json({ success: false, error: `Claude API ${res.status}` }, 502);
+  const data = await res.json().catch(() => null);
+  const raw = (data?.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n").trim();
+  let { answer, cards, asked } = splitCards(raw, audience, gaps, { textNumber: env.MYCFO_TEXT_NUMBER || "", partnerNumber });
+  answer = redactText(answer);
+  if (!answer) return json({ success: false, error: "Empty answer" }, 502);
+  const hits = neverHits(answer);
+  if (hits.length) {
+    // Never sent as written: a safe hand-off instead, and the reason is logged (not the text).
+    console.log(JSON.stringify({ event: "guide_blocked", audience, reasons: hits }));
+    answer = SAFE[audience];
+    cards = [SAFE_CARD[audience]];
+    asked = null; // the question in the blocked answer never reached them
+  }
+  return json({
+    success: true,
+    audience,
+    answer,
+    cards,
+    open_gaps: gaps.map((g) => ({ id: g.id, question: g.question, options: g.field?.type === "option" ? g.field.options : null })),
+    asked,
+    blocked: hits,
+  });
+}

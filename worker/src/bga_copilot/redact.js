@@ -10,16 +10,19 @@ const RULES = [
   // 123-45-6789 or 123 45 6789: always an SSN or ITIN shape.
   [/\b\d{3}[- ]\d{2}[- ]\d{4}\b/g, () => "[SSN removed]"],
   // A labelled number of 9 digits with no separators.
-  [/\b(SSN|ITIN|TIN|social security(?: number| no\.?| #)?)(\W{0,6})\d{9}\b/gi, (_m, label, gap) => `${label}${gap}[SSN removed]`],
+  [/\b(SSN|ITIN|TIN|social security(?: number| no\.?| #)?)([^\w]*)\d{9}\b/gi, (_m, label, gap) => `${label}${gap}[SSN removed]`],
+  // A driver's license, passport or state ID number (any letters and digits after the label, with a digit in it).
+  // A date is never an ID number: a license expiration date stays (Credit Rehab clients need it).
+  [/\b(driver'?s?\s+licen[cs]e|licen[cs]e|DL|passport|state\s+ID|ID\s+card)([\s:#]*(?:(?:number|no\.?)[\s:#]*)?(?:is[\s:#]+)?)(?!\d{1,4}[\/.-]\d{1,2}[\/.-]\d{1,4}\b)(?=[A-Z0-9-]*\d)[A-Z0-9][A-Z0-9-]{4,19}\b/gi, (_m, label, gap) => `${label}${gap}[ID number removed]`],
   // A date that follows "date of birth", "DOB", "born" and the like.
-  [new RegExp(String.raw`\b(date of birth|birth ?date|d\.?o\.?b\.?|born(?: on)?)([^0-9a-z]{0,6}|\s(?:is|was|of)\s)${DATE}`, "gi"), (_m, label, gap) => `${label}${gap}[date of birth removed]`],
+  [new RegExp(String.raw`\b(date of birth|birth ?date|d\.?o\.?b\.?|born(?: on)?)([^0-9a-z]*|\s(?:is|was|of)\s)${DATE}`, "gi"), (_m, label, gap) => `${label}${gap}[date of birth removed]`],
   // Card and long account numbers: 12 to 19 digits in one run, or a card in groups (4-4-4-4, 4-6-5). Separate
   // amounts in a row ("548900 535026") are never joined. Keep the last 4.
   [/\b(?:\d{12,19}|\d{4}(?:[ -]\d{4}){3}(?:[ -]\d{1,3})?|\d{4}[ -]\d{6}[ -]\d{5})\b/g, (m) => `[number ending ${m.replace(/\D/g, "").slice(-4)}]`],
   // Account, routing, card or loan numbers of 6 to 11 digits when labelled as numbers, never an amount
   // ("loan $250000" stays). Keep the last 4.
-  [/\b(account|acct|routing)( (?:number|no\.?|#))?([ :#]{0,4})(\d{6,11})\b/gi, last4],
-  [/\b(card|loan)( (?:number|no\.?)| ?#)([ :#]{0,4})(\d{6,11})\b/gi, last4],
+  [/\b(account|acct|routing)( (?:number|no\.?|#))?([ :#]*)(\d{6,11})\b/gi, last4],
+  [/\b(card|loan)( (?:number|no\.?)| ?#)([ :#]*)(\d{6,11})\b/gi, last4],
 ];
 
 export function redactText(s) {
