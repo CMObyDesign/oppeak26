@@ -6774,9 +6774,10 @@ async function handleGHLSurveyWebhook(request, env, ctx, requestUrl) {
       identityCheck: !!completeness.identityCheck,
     }, 409);
   }
-  // The $297 answers are in: BGA Status moves forward to "Answers in" (never back, never for a case study).
+  // The $297 answers are in: BGA Status moves forward to "Answers in" (never back, never for a case study,
+  // never for a partial intake forced through with allowPartial).
   // Runs alongside the report; a HighLevel hiccup only means the stage isn't set.
-  if (tier === "paid_297" && !dryRun) {
+  if (tier === "paid_297" && !dryRun && !completeness.partial) {
     const statusFields = bgaStatusUpdate(contact, "Answers in");
     if (statusFields) {
       ctx?.waitUntil?.(updateGHLContact(contact.id, statusFields, env).then((ok) => {
