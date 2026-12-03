@@ -77,13 +77,15 @@ describe("case workspace: read-doc", () => {
       candidates: [
         { metric_id: "revenue_ttm", value: 598000, period: "2025", period_type: "full_year", page: 4, location: "Schedule C, line 1", quote: "598,000" },
         { metric_id: "revenue_ttm", value: 455000, period: "Jan to Jun 2026", period_type: "weird", page: "2", location: "top", quote: "455,000" },
+        { metric_id: "revenue_ttm", value: 460000, period: "Jan to Jun 2026", period_type: "part_year", page: "two", location: "top", quote: "460,000" },
         { metric_id: "revenue_ttm", value: 1700000, period: "Year 1", is_projection: true, page: 0, quote: "1,700,000" },
       ],
     }));
     assert.equal(r.entity, "Ridgeline Fabrication LLC");
     assert.deepEqual(r.candidates.map((c) => [c.page, c.location, c.period_type]), [
       [4, "Schedule C, line 1", "full_year"],
-      [null, "", "unknown"], // a page that isn't a whole number is dropped, and its location with it
+      [2, "top", "unknown"], // a page sent as "2" is read as 2
+      [null, "", "part_year"], // a page that isn't a whole number is dropped, and its location with it
       [null, "", "forecast"], // a projection with no period type is a forecast
     ]);
   });

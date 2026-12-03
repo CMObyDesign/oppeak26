@@ -110,7 +110,8 @@ export function parseReadDocReply(text) {
     if (seen.has(key)) continue;
     seen.add(key);
     const asOf = str(c.as_of, 10);
-    const page = Number.isInteger(c.page) && c.page >= 1 && c.page <= 5000 ? c.page : null;
+    const pageNum = typeof c.page === "string" && /^\d+$/.test(c.page.trim()) ? Number(c.page.trim()) : c.page;
+    const page = Number.isInteger(pageNum) && pageNum >= 1 && pageNum <= 5000 ? pageNum : null;
     const periodType = PERIOD_TYPES.includes(c.period_type) ? c.period_type : c.is_projection === true ? "forecast" : "unknown";
     candidates.push({
       metric_id,
@@ -173,7 +174,7 @@ export async function handleReadDoc(request, env, { checkPassword, fetchImpl = f
   const out = await callClaudeStreamed({
     env,
     fetchImpl,
-    body: { model: env.CLAUDE_MODEL || "claude-sonnet-4-6", max_tokens: 6000, system: READ_DOC_SYSTEM(), messages: [{ role: "user", content }] },
+    body: { model: env.CLAUDE_MODEL || "claude-sonnet-4-6", max_tokens: 10000, system: READ_DOC_SYSTEM(), messages: [{ role: "user", content }] },
   });
   if (!out.ok) return json({ success: false, error: out.error }, 502);
   const parsed = parseReadDocReply(out.text);
