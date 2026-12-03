@@ -75,7 +75,7 @@
   {
     "service_id": "consulting_planning",
     "name": "Consulting & Planning",
-    "problem_solved": "Ongoing consulting and planning after the Business Growth Analysis: forecasting, budgets, strategic planning and reporting that keep the owner on the 90-day game plan.",
+    "problem_solved": "Business financial analysis and strategic insights that help owners understand performance, identify opportunities, and make informed decisions.",
     "signals_relevant": [
       "low_margin_visibility",
       "no_13_week_cash_forecast",
@@ -85,10 +85,9 @@
     ],
     "when_not_to_recommend": [],
     "deliverables": [
-      "Financial forecasting and budget management.",
-      "Strategic planning tied to the growth goal.",
-      "Financial reporting the owner can act on.",
-      "A business plan or pitch deck when the plan calls for one."
+      "Review of relevant business financial information.",
+      "Identification of financial strengths, challenges, and opportunities.",
+      "Recommendations based on business size and financial situation."
     ],
     "client_responsibility": [],
     "cfobd_responsibility": [],
