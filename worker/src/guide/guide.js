@@ -160,7 +160,9 @@ export function splitCards(text, audience, open, extras = {}) {
     })
     .filter(Boolean)
     // Card text reaches the person too: cleaned of identity numbers, and dropped if it breaks a rule.
-    .map((c) => redactDeep(c))
+    // The referral's phone and email were checked above and are kept as entered (a long international phone
+    // number would otherwise look like an account number).
+    .map((c) => (c.type === "send_referral" ? { ...redactDeep(c), phone: c.phone, email: c.email } : redactDeep(c)))
     .filter((c) => !Object.entries(c).some(([k, v]) => typeof v === "string" && !["calendar_id", "field_id", "gap_id", "email"].includes(k) && neverHits(v).length));
   // "asked" is not shown: it tells the portal which story question this reply asked, so it isn't asked again.
   const asked = cards.find((c) => c.type === "asked")?.gap_id ?? null;

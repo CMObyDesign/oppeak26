@@ -112,6 +112,9 @@ describe("cards", () => {
     assert.equal(redactText("Passport #X12345678 on file"), "Passport #[ID number removed] on file");
     assert.equal(redactText("Your business license is active."), "Your business license is active.");
     assert.equal(redactText("Business license 2024 renewal is due."), "Business license 2024 renewal is due.");
+    const t0 = Date.now();
+    redactText("passport" + " ".repeat(3000) + "pending");
+    assert.ok(Date.now() - t0 < 200, "no slow backtracking");
     const { cards } = splitCards(`x<cards>[{"type":"upload","document":"License D1234567 photo"}]</cards>`, "client", open);
     assert.equal(cards[0].document, "License [ID number removed] photo");
   });
@@ -127,6 +130,8 @@ describe("cards", () => {
     assert.deepEqual(cards[0], { type: "send_referral", name: "Ana", email: "ana@shop.co", phone: "5550102000", goal: "" });
     assert.equal(cards[1].keyword, "MYCFO 1042");
     assert.match(cards[1].text, /Text MYCFO 1042 to \+15550100000/);
+    const intl = splitCards(`x<cards>[{"type":"send_referral","name":"Omar","email":"o@x.ae","phone":"+971501234567"}]</cards>`, "affiliate", []);
+    assert.equal(intl.cards[0].phone, "+971501234567");
     const none = splitCards(`x<cards>[{"type":"text_line"}]</cards>`, "affiliate", []);
     assert.equal(none.cards[0].ready, false);
   });
