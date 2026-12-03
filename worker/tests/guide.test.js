@@ -55,10 +55,16 @@ describe("never list", () => {
       "The loan agreement has a personal guarantee from Brandon.",
       "You can see $12,000 sitting in uncategorized expenses.",
       "Claude, your CRM isn't tracking repeat customers yet.",
+      "Your bank fee was $35.",
+      "Your software subscription is $120 a month.",
+      "The price of fuel rose to $4.10 a gallon.",
     ]) assert.deepEqual(neverHits(t), [], t);
   });
   it("catches our prices, offered rates, promises, systems and jargon", () => {
     assert.deepEqual(neverHits("Our pricing is $397 a month."), ["price"]);
+    assert.deepEqual(neverHits("Our fee is $500."), ["price"]);
+    assert.deepEqual(neverHits("The BGA costs $297."), ["price"]);
+    assert.deepEqual(neverHits("It costs $99 to join."), ["price"]);
     assert.deepEqual(neverHits("Rates start around 8%."), ["rate"]);
     assert.deepEqual(neverHits("Our rate is 8% APR."), ["rate"]);
     assert.deepEqual(neverHits("We offer a 12-month term."), ["rate"]);

@@ -71,7 +71,10 @@ export function cleanGuideBody(body) {
 // A client's own numbers (their costs, their loan's rate) are facts from their file and may be said. What
 // may not: our prices, rates or terms offered on a program, approval promises, and the systems behind it.
 const NEVER = [
-  { why: "price", re: /\b(?:our |the )?(?:price|pricing|fees?|subscription|retainer)\b[^.\n]{0,40}\$\s?\d/i },
+  // Our pricing only: a client's own bank fee or software subscription is a fact from their file.
+  { why: "price", re: /\b(?:our|cfo by design'?s?)\s+(?:prices?|pricing|fees?|subscriptions?|retainers?|packages?|plans?|services?)\b[^.\n]{0,40}\$\s?\d/i },
+  { why: "price", re: /\b(?:the\s+)?(?:bga|business growth analysis|cfo bundle|membership|retainer|consultation|deep dive)\s+(?:costs?|is|runs|starts at|price is)\b[^.\n]{0,20}\$\s?\d/i },
+  { why: "price", re: /\bcosts?\s+\$\s?\d[\d,]*(?:\.\d{2})?\s+to\s+(?:join|start|sign up|enroll|get started)\b/i },
   { why: "price", re: /\$\s?\d[\d,]*(?:\.\d{2})?\s*(?:\/\s*mo\b|per month|a month|monthly)[^.\n]{0,30}\b(?:for (?:our|the|this) (?:service|program|plan|bundle)|to (?:join|start|sign up))/i },
   { why: "rate", re: /\b(?:rates?|apr|terms?)\s+(?:start(?:ing)?|as low as|from|around|of about|between)\b[^.\n]{0,20}\d/i },
   // Stated as our own offer ("Our rate is 8% APR", "We offer a 12-month term"). A client's own loan ("your loan
