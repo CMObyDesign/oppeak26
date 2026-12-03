@@ -34,7 +34,7 @@ export const STORY_GAPS = [
   {
     id: "cosigner",
     when: { signals_any: [...CAPITAL, "personal_credit_blocks_funding"], hints_any: ["capital_goal"] },
-    empty: ["partners_first_name", "number_of_owners"],
+    empty: ["partners_first_name"], // a sole owner (number of owners 1) can still have a co-signer
     question: "Is there anyone who would stand with you on an application, like a business partner or a co-signer?",
     why: "A partner or co-signer can open programs that aren't open to one owner alone.",
     field: { key: "partners_first_name", type: "text" },

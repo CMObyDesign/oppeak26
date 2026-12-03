@@ -27,6 +27,9 @@ describe("gap map", () => {
     const filled = openGaps({ audience: "client", signals: ["growth_capital_question"], profile: { property_address: "12 Main St", are_there_liens: "No" }, limit: 5 });
     assert.deepEqual(filled.map((x) => x.id), ["cosigner", "timeline"]);
   });
+  it("keeps the co-signer question for a sole owner", () => {
+    assert.ok(openGaps({ audience: "client", signals: ["personal_credit_blocks_funding"], profile: { number_of_owners: "1" }, limit: 9 }).some((g) => g.id === "cosigner"));
+  });
   it("asks about credit rehab only when it fits and they don't have it", () => {
     assert.ok(openGaps({ audience: "client", profile: { estimated_credit_score: "520-620" }, limit: 9 }).some((g) => g.id === "credit_rehab_interest"));
     assert.ok(!openGaps({ audience: "client", profile: { estimated_credit_score: "520-620" }, services: ["credit_repair"], limit: 9 }).some((g) => g.id === "credit_rehab_interest"));
@@ -112,8 +115,11 @@ describe("cards", () => {
     assert.equal(redactText("Passport #X12345678 on file"), "Passport #[ID number removed] on file");
     assert.equal(redactText("Your business license is active."), "Your business license is active.");
     assert.equal(redactText("Business license 2024 renewal is due."), "Business license 2024 renewal is due.");
+    assert.equal(redactText("SSN:    487654321"), "SSN:    [SSN removed]");
+    assert.equal(redactText("DOB:      04/12/1980"), "DOB:      [date of birth removed]");
+    assert.equal(redactText("Passport number:     X12345678"), "Passport number:     [ID number removed]");
     const t0 = Date.now();
-    redactText("passport" + " ".repeat(3000) + "pending");
+    for (const l of ["passport", "SSN", "DOB"]) redactText(l + " ".repeat(3000) + "pending");
     assert.ok(Date.now() - t0 < 200, "no slow backtracking");
     const { cards } = splitCards(`x<cards>[{"type":"upload","document":"License D1234567 photo"}]</cards>`, "client", open);
     assert.equal(cards[0].document, "License [ID number removed] photo");
