@@ -71,6 +71,23 @@ describe("case workspace: read-doc", () => {
     assert.deepEqual(r.candidates.map((c) => c.value), [1535120]);
   });
 
+  it("keeps each figure's page, location and period type, and the company on the document", () => {
+    const r = parseReadDocReply(JSON.stringify({
+      entity: "Ridgeline Fabrication LLC",
+      candidates: [
+        { metric_id: "revenue_ttm", value: 598000, period: "2025", period_type: "full_year", page: 4, location: "Schedule C, line 1", quote: "598,000" },
+        { metric_id: "revenue_ttm", value: 455000, period: "Jan to Jun 2026", period_type: "weird", page: "2", location: "top", quote: "455,000" },
+        { metric_id: "revenue_ttm", value: 1700000, period: "Year 1", is_projection: true, page: 0, quote: "1,700,000" },
+      ],
+    }));
+    assert.equal(r.entity, "Ridgeline Fabrication LLC");
+    assert.deepEqual(r.candidates.map((c) => [c.page, c.location, c.period_type]), [
+      [4, "Schedule C, line 1", "full_year"],
+      [null, "", "unknown"], // a page that isn't a whole number is dropped, and its location with it
+      [null, "", "forecast"], // a projection with no period type is a forecast
+    ]);
+  });
+
   it("keeps only figures that fit their metric, once each, and marks projections", () => {
     const r = parseReadDocReply("Here: " + READING);
     assert.equal(r.doc_kind, "tax_return");
