@@ -218,6 +218,7 @@ export function cleanBuildBaseBody(body) {
     filename: str(d?.filename, 200),
     doc_label: str(d?.doc_label, 160),
     period_covered: str(d?.period_covered, 80),
+    entity: str(d?.entity, 160),
     prepared_by: str(d?.prepared_by, 120),
     self_prepared: d?.self_prepared === true,
     summary: str(d?.summary, 800),
@@ -241,7 +242,7 @@ export function buildBaseContent(clean) {
   lines.push(`Client record name: ${clean.contact_name || "(none)"}`);
   lines.push(`\nDOCUMENTS (${clean.documents.length}):`);
   for (const d of clean.documents) {
-    lines.push(`\n### ${d.filename}\nWhat it is: ${d.doc_label}${d.period_covered ? ` · covers ${d.period_covered}` : ""}${d.prepared_by ? ` · prepared/signed by ${d.prepared_by}` : ""}${d.self_prepared ? " · SELF-PREPARED / RELATED PARTY" : ""}`);
+    lines.push(`\n### ${d.filename}\nWhat it is: ${d.doc_label}${d.period_covered ? ` · covers ${d.period_covered}` : ""}${d.entity ? ` · figures are for ${d.entity}` : ""}${d.prepared_by ? ` · prepared/signed by ${d.prepared_by}` : ""}${d.self_prepared ? " · SELF-PREPARED / RELATED PARTY" : ""}`);
     if (d.summary) lines.push(d.summary);
     for (const f of d.key_facts) lines.push(`- ${f.fact}${f.quote ? ` ("${f.quote}")` : ""}`);
   }

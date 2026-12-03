@@ -133,7 +133,7 @@ const BODY = {
   contactId: "c1",
   contact_name: "Tye Jefferson",
   documents: [
-    { filename: "2025 return.pdf", doc_label: "2025 federal return", summary: "Owes tax.", key_facts: [{ fact: "Owes $155K" }] },
+    { filename: "2025 return.pdf", doc_label: "2025 federal return", entity: "Brandon Trotter", summary: "Owes tax.", key_facts: [{ fact: "Owes $155K" }] },
     { filename: "Bill of sale.pdf", doc_label: "Bill of sale", summary: "Printer bought for $526K." },
     { filename: "Bill of sale copy.pdf", doc_label: "Bill of sale" },
   ],
@@ -146,7 +146,7 @@ describe("case workspace: build-base", () => {
   it("needs readings and sends every one, with notes and confirmed facts", () => {
     assert.match(cleanBuildBaseBody({ contactId: "c1" }).error, /Read the documents/);
     const text = buildBaseContent(cleanBuildBaseBody(BODY));
-    for (const s of ["### 2025 return.pdf", "### Bill of sale.pdf", "### Bill of sale copy.pdf", "revenue_ttm · 535120", "Liz, Nov 23", "owner: Who owns it? → Brandon, 100%", "Tye Jefferson"]) assert.ok(text.includes(s), s);
+    for (const s of ["### 2025 return.pdf", "### Bill of sale.pdf", "### Bill of sale copy.pdf", "revenue_ttm · 535120", "Liz, Nov 23", "owner: Who owns it? → Brandon, 100%", "Tye Jefferson", "figures are for Brandon Trotter"]) assert.ok(text.includes(s), s);
   });
 
   it("drops sources that aren't real files or notes, and always has goal, challenge, owner first", () => {
