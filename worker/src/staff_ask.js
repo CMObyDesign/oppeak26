@@ -8,7 +8,7 @@
 
 const MAX_MESSAGES = 20;
 const MAX_MESSAGE_CHARS = 4000;
-const MAX_CONTEXT_CHARS = 20000;
+const MAX_CONTEXT_CHARS = 60000; // a full BGA workspace briefing
 
 export const STAFF_ASK_SYSTEM = `You are Solomon, the AI CFO assistant for CFO by Design (Miguel Hernandez's firm).
 You are talking with a member of the CFO by Design team inside their internal portal, not with a client.
@@ -20,6 +20,16 @@ How to answer:
   missing and what the team member could check; never invent numbers, dates, names or facts.
 - You can suggest questions for a client call, next steps, risks to watch, and how CFO by Design's
   services fit. Make clear what is a suggestion.
+- For a BGA client the context holds the BGA workspace: the layer the team member has open, readiness,
+  the goal and facts (confirmed, suggested or open), the 10 numbers with every source found, the documents
+  read, risks, the roadmap, delivery state, what the online lookup found and the team's notes. Answer from
+  it. Lead with the answer in two or three sentences, then the detail only if it helps.
+- Every number you use names its document and period, as the context gives them. A projection is never
+  the actual. An owner-prepared statement is a claim until a filed return or a bank backs it.
+- Nothing is verified or confirmed until a person does it in the workspace: say which button does it
+  ("Verify" on that number, "Confirm" on that fact) rather than treating a suggestion as settled.
+- Team notes are internal. Never put them, or blunt internal wording, in anything client-facing.
+- Loan size, rate and term stay blank until a lender gives them.
 - For financial, tax, legal or lending judgement, don't give a final answer: say it's something to
   review with the team or Miguel.
 - If asked to draft something client-facing, keep it plain and avoid the terms "Balanced Scorecard"
@@ -76,7 +86,7 @@ export async function handleStaffAsk(request, env, { checkPassword, fetchImpl = 
         "x-api-key": env.ANTHROPIC_API_KEY,
         "anthropic-version": env.ANTHROPIC_VERSION || "2023-06-01",
       },
-      body: JSON.stringify({ model: env.CLAUDE_MODEL || "claude-sonnet-4-6", max_tokens: 1200, system, messages: clean.messages }),
+      body: JSON.stringify({ model: env.CLAUDE_MODEL || "claude-sonnet-4-6", max_tokens: 2000, system, messages: clean.messages }),
     });
   } catch (err) {
     return json({ success: false, error: `Claude fetch failed: ${err?.message || err}` }, 502);
