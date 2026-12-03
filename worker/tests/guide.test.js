@@ -111,6 +111,7 @@ describe("cards", () => {
     assert.equal(redactText("Your driver's license number is D1234567."), "Your driver's license number is [ID number removed].");
     assert.equal(redactText("Passport #X12345678 on file"), "Passport #[ID number removed] on file");
     assert.equal(redactText("Your business license is active."), "Your business license is active.");
+    assert.equal(redactText("Business license 2024 renewal is due."), "Business license 2024 renewal is due.");
     const { cards } = splitCards(`x<cards>[{"type":"upload","document":"License D1234567 photo"}]</cards>`, "client", open);
     assert.equal(cards[0].document, "License [ID number removed] photo");
   });
