@@ -17,9 +17,9 @@ describe("staff ask", () => {
   it("cleans the conversation: last turn must be the question, starts with the user, capped", () => {
     assert.equal(cleanAskBody({ messages: [] }).error, "messages required");
     assert.ok(cleanAskBody({ messages: [{ role: "user", content: "hi" }, { role: "assistant", content: "x" }] }).error);
-    const c = cleanAskBody({ messages: [{ role: "assistant", content: "a" }, { role: "user", content: "q" }], context: "x".repeat(30000) });
+    const c = cleanAskBody({ messages: [{ role: "assistant", content: "a" }, { role: "user", content: "q" }], context: "x".repeat(70000) });
     assert.equal(c.messages[0].role, "user");
-    assert.equal(c.context.length, 20000);
+    assert.equal(c.context.length, 60000);
   });
 
   it("sends the context as information in the system prompt and returns only the answer", async () => {
