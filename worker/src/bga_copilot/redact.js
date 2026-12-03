@@ -1,0 +1,35 @@
+// Removes identity numbers from text Solomon writes or keeps: Social Security and taxpayer numbers, dates of
+// birth, and full account or card numbers (the last 4 stay). Client data is identifiers-only: a reading can
+// say an SSN or a date of birth is on a document, never what it is. Same rules as cfo-portal src/redact.ts.
+
+const DATE = String.raw`(?:\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}|\d{4}-\d{2}-\d{2}|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.? \d{1,2},? \d{4}|\d{1,2} (?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]* \d{4})`;
+const RULES = [
+  // 123-45-6789 or 123 45 6789: always an SSN or ITIN shape.
+  [/\b\d{3}[- ]\d{2}[- ]\d{4}\b/g, () => "[SSN removed]"],
+  // A labelled number of 9 digits with no separators.
+  [/\b(SSN|ITIN|TIN|social security(?: number| no\.?| #)?)(\W{0,6})\d{9}\b/gi, (_m, label, gap) => `${label}${gap}[SSN removed]`],
+  // A date that follows "date of birth", "DOB", "born" and the like.
+  [new RegExp(String.raw`\b(date of birth|birth ?date|d\.?o\.?b\.?|born(?: on)?)([^0-9a-z]{0,6}|\s(?:is|was|of)\s)${DATE}`, "gi"), (_m, label, gap) => `${label}${gap}[date of birth removed]`],
+  // Card and long account numbers (12 to 19 digits, spaces or dashes allowed): keep the last 4.
+  [/\b\d(?:[ -]?\d){11,18}\b/g, (m) => `[number ending ${m.replace(/\D/g, "").slice(-4)}]`],
+  // A labelled account, routing or card number of 6 to 11 digits: keep the last 4.
+  [/\b(account|acct|routing|card|loan)( (?:number|no\.?|#))?(\W{0,6})(\d{6,11})\b/gi, (_m, label, kind, gap, n) => `${label}${kind ?? ""}${gap}[number ending ${n.slice(-4)}]`],
+];
+
+export function redactText(s) {
+  if (typeof s !== "string" || !s) return s;
+  let out = s;
+  for (const [re, fn] of RULES) out = out.replace(re, fn);
+  return out;
+}
+
+// Names that point at something (a file, a contact, a metric) stay exactly as they are, or they stop matching.
+const KEEP = new Set(["filename", "source", "sources", "contactId", "metric_id", "key", "duplicates"]);
+
+/** Every string in a JSON value, redacted, except identifiers under the keys in KEEP. */
+export function redactDeep(v) {
+  if (typeof v === "string") return redactText(v);
+  if (Array.isArray(v)) return v.map(redactDeep);
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, KEEP.has(k) ? x : redactDeep(x)]));
+  return v;
+}
