@@ -443,7 +443,9 @@ export async function handleGenerateRoadmapDraft(request, env, { checkPassword }
   const validated = validateGeneratedDraft(claude.text, claude.stop_reason);
   if (!validated.ok) return json({ success: false, error: validated.error }, 502);
   // Written to HighLevel: never with an SSN, a date of birth or a full account number from the documents.
-  const draft = redactText(validated.draft);
+  // Markers use parentheses here: square brackets inside a [DOC: ...] citation would end it early when the plan
+  // is rendered for the client, and the rest of the quote would show.
+  const draft = redactText(validated.draft).replace(/\[(SSN removed|date of birth removed|number ending \d{4})\]/g, "($1)");
 
   // Write the draft field + catalog_ref atomically via the shared
   // version-history wrapper (PR 10 / §8): the wrapper appends one

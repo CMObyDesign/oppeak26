@@ -27,6 +27,20 @@ describe("redact", () => {
   });
 });
 
+describe("label and value in separate fields", () => {
+  it("removes the value when its sibling names an identity number", () => {
+    const v = redactDeep({ dates: [{ what: "Date of birth", date: "04/12/1980" }, { what: "Signed", date: "Feb 1, 2025" }], intake: [{ question: "SSN", answer: "487654321" }, { question: "Annual revenue", answer: "3000000" }] });
+    assert.deepEqual(v.dates, [{ what: "Date of birth", date: "[removed]" }, { what: "Signed", date: "Feb 1, 2025" }]);
+    assert.deepEqual(v.intake, [{ question: "SSN", answer: "[removed]" }, { question: "Annual revenue", answer: "3000000" }]);
+  });
+  it("in a legal read and in build-base intake", () => {
+    const r = parseReadDocReply(JSON.stringify({ doc_kind: "contract", doc_label: "x", summary: "", key_facts: [], candidates: [], legal: { dates: [{ what: "Buyer date of birth", date: "1980-01-02" }] } }));
+    assert.equal(r.legal.dates[0].date, "[removed]");
+    const clean = cleanBuildBaseBody({ contactId: "c", documents: [{ filename: "a.pdf" }], intake: [{ question: "Date of birth", answer: "01/02/1980" }] });
+    assert.equal(clean.intake[0].answer, "[removed]");
+  });
+});
+
 describe("read-doc", () => {
   const reply = (o) => JSON.stringify({ doc_kind: "contract", doc_label: "Bill of sale", summary: "Buyer B Trotter, DOB 01/02/1980.", key_facts: [{ fact: "SSN 123-45-6789 on page 1", quote: "SSN 123-45-6789" }], candidates: [], ...o });
   it("asks Solomon not to copy identity numbers and to read legal papers", () => {

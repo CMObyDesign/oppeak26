@@ -32,10 +32,21 @@ export function redactText(s) {
 // Names that point at something (a file, a contact, a metric) stay exactly as they are, or they stop matching.
 const KEEP = new Set(["filename", "source", "sources", "contactId", "metric_id", "key", "duplicates"]);
 
+// A label that names an identity number. When one field of an object says it ({what: "Date of birth",
+// date: "04/12/1980"}, {question: "SSN", answer: "..."}), any sibling with a digit in it goes too, because
+// neither string alone looks like a date of birth.
+// A bare number or date, nothing else: "04/12/1980", "487654321", "Jan 2, 1980", "K1234567".
+const BARE_VALUE = new RegExp(String.raw`^(?:[A-Za-z]{0,2}[\d\s\/.\-#]*\d[\d\s\/.\-#]*|${DATE})$`, "i");
+const SENSITIVE_LABEL = /\b(date of birth|birth ?date|d\.?o\.?b\.?|born|ssn|ss#|itin|social security|taxpayer id|driver'?s? licen[cs]e|passport)\b/i;
+
 /** Every string in a JSON value, redacted, except identifiers under the keys in KEEP. */
 export function redactDeep(v) {
   if (typeof v === "string") return redactText(v);
   if (Array.isArray(v)) return v.map(redactDeep);
-  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, KEEP.has(k) ? x : redactDeep(x)]));
+  if (v && typeof v === "object") {
+    const entries = Object.entries(v);
+    const labelled = (k) => entries.some(([k2, x]) => k2 !== k && !KEEP.has(k2) && typeof x === "string" && x.length <= 60 && SENSITIVE_LABEL.test(x));
+    return Object.fromEntries(entries.map(([k, x]) => [k, KEEP.has(k) ? x : typeof x === "string" && BARE_VALUE.test(x.trim()) && labelled(k) ? "[removed]" : redactDeep(x)]));
+  }
   return v;
 }
