@@ -13,9 +13,10 @@ describe("redact", () => {
     assert.equal(redactText("born on March 3, 1975"), "born on [date of birth removed]");
     assert.equal(redactText("card 4111 1111 1111 1111"), "card [number ending 1111]");
     assert.equal(redactText("Account number: 12345678"), "Account number: [number ending 5678]");
+    assert.equal(redactText("acct 123456789012, loan no. 4455667"), "acct [number ending 9012], loan no. [number ending 5667]");
   });
   it("leaves EINs, amounts, periods and masked numbers alone", () => {
-    for (const t of ["EIN 87-1446199", "Revenue $548,900 in 2024", "Paid 1,507.00 on 10/22/2026", "01/01/2024 - 12/31/2024", "XXX-XX-6789"]) assert.equal(redactText(t), t);
+    for (const t of ["Gross receipts 548900 535026", "2023 2024 2025", "requesting a loan of $250000", "loan 250000 for equipment", "Card: $45000 limit", "EIN 87-1446199", "Revenue $548,900 in 2024", "Paid 1,507.00 on 10/22/2026", "01/01/2024 - 12/31/2024", "XXX-XX-6789"]) assert.equal(redactText(t), t);
   });
   it("never changes file names or sources", () => {
     const v = redactDeep({ filename: "stmt 123-45-6789.pdf", source: "a 123-45-6789.pdf", text: "123-45-6789", duplicates: [["123-45-6789.pdf", "b"]] });
@@ -58,8 +59,9 @@ describe("photos", () => {
     assert.equal(d.documents[0].kind, "image");
     const blocks = documentBlocks(d.documents);
     assert.deepEqual(blocks[1], { type: "image", source: { type: "base64", media_type: "image/jpeg", data: "QUJD" } });
-    const big = cleanDocuments([{ filename: "b.png", mime_type: "image/png", document_base64: "A".repeat(8 * 1024 * 1024) }]);
-    assert.match(big.error, /5 MB/);
+    // 4 MB as a file is over 5 MB once encoded, which Claude refuses.
+    const big = cleanDocuments([{ filename: "b.png", mime_type: "image/png", document_base64: "A".repeat(Math.ceil((4 * 1024 * 1024) / 3) * 4) }]);
+    assert.match(big.error, /3.7 MB/);
   });
 });
 

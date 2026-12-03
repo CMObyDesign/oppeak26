@@ -16,9 +16,10 @@ import { redactText } from "./redact.js";
 const MAX_DOCS = 8;
 const MAX_TOTAL_BYTES = 20 * 1024 * 1024;
 const MAX_QUESTIONS = 30;
-// Claude takes photos up to 5 MB each; a scan or phone photo of a page is read like a PDF.
+// Claude takes a photo up to 5 MB of base64 data (about 3.75 MB as a file); a scan or phone photo of a
+// page is read like a PDF.
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"];
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_IMAGE_BASE64 = 5 * 1024 * 1024;
 
 export const DRAFT_INTAKE_SYSTEM = `You help the CFO by Design team prepare a Business Growth Analysis (BGA).
 The client did not fill in the intake survey. You are given the intake questions and some of the client's
@@ -55,9 +56,8 @@ export function cleanDocuments(raw, { required = false } = {}) {
       total += Math.floor(d.document_base64.length * 0.75);
       documents.push({ filename, kind: "pdf", data: d.document_base64 });
     } else if (IMAGE_TYPES.includes(d?.mime_type) && typeof d.document_base64 === "string" && d.document_base64) {
-      const bytes = Math.floor(d.document_base64.length * 0.75);
-      if (bytes > MAX_IMAGE_BYTES) return { error: `Photos can be at most 5 MB (${filename})` };
-      total += bytes;
+      if (d.document_base64.length > MAX_IMAGE_BASE64) return { error: `Photos can be at most 3.7 MB (${filename})` };
+      total += Math.floor(d.document_base64.length * 0.75);
       documents.push({ filename, kind: "image", media_type: d.mime_type, data: d.document_base64 });
     } else if (d?.mime_type === "text/csv" && typeof d.csv_text === "string" && d.csv_text) {
       total += new TextEncoder().encode(d.csv_text).length;
