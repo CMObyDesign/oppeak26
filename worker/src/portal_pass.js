@@ -58,6 +58,8 @@ const EXACT = new Map([
   // Ask Solomon panel: answers (run, no contact), its own history and bookmarks; library and
   // rubrics are read-only
   ["/asksolomon/ask", POST],
+  // Solomon for clients, leads and affiliates (guide/guide.js). Staff may preview it too.
+  ["/asksolomon/guide", POST],
   ["/asksolomon/run", POST],
   ["/asksolomon/history", GET_POST],
   ["/asksolomon/bookmarks", GET_POST],
@@ -73,6 +75,16 @@ const GET_PREFIXES = ["/asksolomon/history/", "/asksolomon/library/", "/asksolom
 const ADMIN_ONLY = new Set(["/asksolomon/catalog/suggestion/decide", "/asksolomon/catalog/publish"]);
 
 const ROLES = new Set(["advisor", "accounting", "support", "admin"]);
+// Passes for people who aren't staff (guide/audiences.js). They open only the guide route, must name a contact,
+// and never count as console access. Clients and leads come from the CFO Portal (PORTAL_PASS_KEY); affiliates
+// only from the Back Office, signed with its own key (ABO_PASS_KEY), so neither app can stand in for the other.
+const GUEST_ROLES = new Set(["client", "lead", "affiliate"]);
+const GUEST_PATH = "/asksolomon/guide";
+
+/** True when a verified pass belongs to a staff member (the only passes that count as console access). */
+export function isStaffPass(pass) {
+  return Boolean(pass) && ROLES.has(pass.role);
+}
 
 export function isAllowlisted(path, method) {
   const methods = EXACT.get(path);
@@ -96,7 +108,12 @@ export async function gatePortalPass(request, env) {
     new Response(JSON.stringify({ success: false, error }), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
   if (!env.PORTAL_PASS_KEY) return refuse(503, "Portal pass not configured");
-  const pass = await verifyToken(token, env.PORTAL_PASS_KEY);
+  let pass = await verifyToken(token, env.PORTAL_PASS_KEY);
+  let fromAbo = false;
+  if (!pass && env.ABO_PASS_KEY) {
+    pass = await verifyToken(token, env.ABO_PASS_KEY);
+    fromAbo = Boolean(pass);
+  }
   if (!pass) return refuse(401, "Invalid portal pass");
 
   const url = new URL(request.url);
@@ -106,6 +123,16 @@ export async function gatePortalPass(request, env) {
     return refuse(401, "Portal pass expired");
   }
   if (pass.ep !== url.pathname || pass.m !== request.method) return refuse(401, "Portal pass is for another endpoint");
+  if (GUEST_ROLES.has(pass.role)) {
+    // Affiliates only with the Back Office key; clients and leads only with the portal key.
+    if ((pass.role === "affiliate") !== fromAbo) return refuse(401, "Invalid portal pass");
+    if (url.pathname !== GUEST_PATH || request.method !== "POST") return refuse(403, "Not available to the portal");
+    if (typeof pass.cid !== "string" || !/^[A-Za-z0-9_-]{6,40}$/.test(pass.cid)) return refuse(401, "Invalid portal pass");
+    verified.set(request, pass);
+    console.log(JSON.stringify({ event: "portal_pass", role: pass.role, ep: pass.ep, cid: pass.cid }));
+    return null;
+  }
+  if (fromAbo) return refuse(401, "Invalid portal pass"); // the Back Office key signs affiliate passes only
   if (!ROLES.has(pass.role) || typeof pass.sid !== "number") return refuse(401, "Invalid portal pass");
   if (!isAllowlisted(url.pathname, request.method)) return refuse(403, "Not available to the portal");
   if (ADMIN_ONLY.has(url.pathname) && pass.role !== "admin") return refuse(403, "Admins only");
