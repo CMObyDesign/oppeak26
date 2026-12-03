@@ -106,7 +106,7 @@ describe("build-base", () => {
 describe("identity documents", () => {
   it("keep only what they are", () => {
     const r = parseReadDocReply(JSON.stringify({ doc_kind: "id", doc_label: "Kansas driver's license", summary: "License for B Trotter, DOB 01/02/1980, No. K12345678", key_facts: [{ fact: "License number K12345678" }], candidates: [{ metric_id: "revenue_ttm", value: 1, period: "x", quote: "x" }], legal: { parties: [{ name: "B" }] } }));
-    assert.equal(r.doc_label, "Kansas driver's license");
+    assert.equal(r.doc_label, "Identity document");
     assert.equal(r.summary, "An identity document.");
     assert.deepEqual(r.key_facts, []);
     assert.deepEqual(r.candidates, []);

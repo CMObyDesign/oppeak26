@@ -1,6 +1,8 @@
 // Removes identity numbers from text Solomon writes or keeps: Social Security and taxpayer numbers, dates of
 // birth, and full account or card numbers (the last 4 stay). Client data is identifiers-only: a reading can
-// say an SSN or a date of birth is on a document, never what it is. Same rules as cfo-portal src/redact.ts.
+// say an SSN or a date of birth is on a document, never what it is. The portal applies the same rules again
+// before saving (cfo-portal src/pii.ts), except that it leaves never-issued SSNs (000, 666, 9xx) alone; here
+// every 3-2-4 number goes.
 
 const DATE = String.raw`(?:\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}|\d{4}-\d{2}-\d{2}|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.? \d{1,2},? \d{4}|\d{1,2} (?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]* \d{4})`;
 const last4 = (_m, label, kind, gap, n) => `${label}${kind ?? ""}${gap}[number ending ${n.slice(-4)}]`;

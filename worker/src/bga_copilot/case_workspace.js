@@ -31,9 +31,6 @@ export const DOC_KINDS = [
 const CONFIDENCE = ["high", "medium", "low"];
 const NOTE_SOURCE = "Team note";
 export const INTAKE_SOURCE = "Intake answers";
-// Documents that get the legal and ownership read (the "legal" block). Any document may carry one when it
-// has terms, but these always should.
-export const LEGAL_KINDS = ["legal_entity", "contract", "asset_record"];
 const CONFIRMED_SOURCE = "Confirmed by staff";
 export const FIXED_FACTS = [
   { key: "goal", question: "The goal" },
@@ -155,7 +152,8 @@ export function parseReadDocReply(text) {
     legal: parseLegal(p.legal),
   };
   // An identity document is named and nothing more.
-  if (reading.doc_kind === "id") Object.assign(reading, { summary: "An identity document.", key_facts: [], candidates: [], legal: null, entity: "", period_covered: "", prepared_by: "" });
+  // The label too: a model can write the license number into it.
+  if (reading.doc_kind === "id") Object.assign(reading, { doc_label: "Identity document", summary: "An identity document.", key_facts: [], candidates: [], legal: null, entity: "", period_covered: "", prepared_by: "" });
   // Identity numbers never leave Solomon, whatever the model wrote.
   return redactDeep(reading);
 }
@@ -222,7 +220,7 @@ export async function handleReadDoc(request, env, { checkPassword, fetchImpl = f
   const out = await callClaudeStreamed({
     env,
     fetchImpl,
-    body: { model: env.CLAUDE_MODEL || "claude-sonnet-4-6", max_tokens: 10000, system: READ_DOC_SYSTEM(), messages: [{ role: "user", content }] },
+    body: { model: env.CLAUDE_MODEL || "claude-sonnet-4-6", max_tokens: 16000, system: READ_DOC_SYSTEM(), messages: [{ role: "user", content }] },
   });
   if (!out.ok) return json({ success: false, error: out.error }, 502);
   const parsed = parseReadDocReply(out.text);

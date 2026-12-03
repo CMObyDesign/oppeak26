@@ -30,6 +30,7 @@
 import { isBgaCase, NOT_A_BGA_CASE } from "./bga_case.js";
 import { callClaudeStreamed } from "./claude_stream.js";
 import { cleanDocuments, documentBlocks } from "./draft_intake.js";
+import { redactText } from "./redact.js";
 import {
   fetchGhlContact,
   readCustomField,
@@ -441,7 +442,8 @@ export async function handleGenerateRoadmapDraft(request, env, { checkPassword }
   // not trigger the swot_growth_plan_drafted call-ready tag.
   const validated = validateGeneratedDraft(claude.text, claude.stop_reason);
   if (!validated.ok) return json({ success: false, error: validated.error }, 502);
-  const draft = validated.draft;
+  // Written to HighLevel: never with an SSN, a date of birth or a full account number from the documents.
+  const draft = redactText(validated.draft);
 
   // Write the draft field + catalog_ref atomically via the shared
   // version-history wrapper (PR 10 / §8): the wrapper appends one
