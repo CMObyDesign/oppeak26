@@ -117,7 +117,9 @@ export async function handleStaffAsk(request, env, { checkPassword, fetchImpl = 
 }
 
 const ID = /^[a-z][a-z0-9_]{1,40}$/;
-const s = (v, n) => (typeof v === "string" ? v.trim().slice(0, n) : "");
+const clip = (v, n) => (typeof v === "string" ? v.trim().slice(0, n) : "");
+// A figure id as the briefing shows it ("#123") or as a number.
+const figId = (v) => { const n = typeof v === "number" ? v : Number(String(v ?? "").replace(/^#/, "")); return Number.isInteger(n) && n > 0 ? n : null; };
 /**
  * Takes the <proposals> block off the end of an answer and keeps only well-formed proposals (at most 3).
  * Nothing here applies anything: the portal checks each one against the case again and a person clicks Apply.
@@ -125,7 +127,7 @@ const s = (v, n) => (typeof v === "string" ? v.trim().slice(0, n) : "");
 export function splitProposals(text) {
   const m = String(text).match(/<proposals>([\s\S]*?)(<\/proposals>|$)/);
   if (!m) return { answer: String(text).trim(), proposals: [] };
-  const answer = String(text).slice(0, m.index).trim();
+  const answer = String(text).slice(0, m.index).replace(/```(?:json)?\s*$/i, "").trim();
   let list = [];
   try {
     list = JSON.parse(m[1]);
@@ -135,11 +137,11 @@ export function splitProposals(text) {
   const proposals = (Array.isArray(list) ? list : [])
     .map((p) => {
       const t = p && typeof p === "object" ? p.type : "";
-      if (t === "verify_number" && ID.test(p.metric_id) && Number.isInteger(p.candidate_id)) return { type: t, metric_id: p.metric_id, candidate_id: p.candidate_id, why: s(p.why, 200) };
-      if (t === "not_available" && ID.test(p.metric_id) && s(p.reason, 300)) return { type: t, metric_id: p.metric_id, reason: s(p.reason, 300) };
-      if (t === "confirm_fact" && ID.test(p.key)) return { type: t, key: p.key, answer: s(p.answer, 2000), why: s(p.why, 200) };
+      if (t === "verify_number" && ID.test(p.metric_id) && figId(p.candidate_id)) return { type: t, metric_id: p.metric_id, candidate_id: figId(p.candidate_id), why: clip(p.why, 200) };
+      if (t === "not_available" && ID.test(p.metric_id) && clip(p.reason, 300)) return { type: t, metric_id: p.metric_id, reason: clip(p.reason, 300) };
+      if (t === "confirm_fact" && ID.test(p.key)) return { type: t, key: p.key, answer: clip(p.answer, 2000), why: clip(p.why, 200) };
       if (t === "client_list" && ID.test(p.metric_id)) return { type: t, metric_id: p.metric_id };
-      if (t === "add_note" && s(p.text, 2000)) return { type: t, text: s(p.text, 2000) };
+      if (t === "add_note" && clip(p.text, 2000)) return { type: t, text: clip(p.text, 2000) };
       if (t === "run_review" && ["new", "failed", "all"].includes(p.scope)) return { type: t, scope: p.scope };
       return null;
     })

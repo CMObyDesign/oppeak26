@@ -58,6 +58,9 @@ describe("staff ask", () => {
     assert.equal(r.answer, "Verify revenue from the 2025 return.");
     assert.deepEqual(r.proposals.map((p) => p.type), ["verify_number", "add_note", "run_review"]);
     assert.deepEqual(splitProposals("No changes.").proposals, []);
+    const f = splitProposals('Verify it.\n```json\n<proposals>[{"type":"verify_number","metric_id":"revenue_ttm","candidate_id":"#4812"}]</proposals>\n```');
+    assert.equal(f.answer, "Verify it.");
+    assert.equal(f.proposals[0].candidate_id, 4812);
     assert.deepEqual(splitProposals('Half <proposals>[{"type":"add_note"').proposals, []);
     assert.equal(splitProposals('Half <proposals>[{"type":"add_note"').answer, "Half");
   });
