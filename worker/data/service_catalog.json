@@ -74,7 +74,7 @@
   },
   {
     "service_id": "consulting_planning",
-    "name": "Business Financial Analysis",
+    "name": "Consulting & Planning",
     "problem_solved": "Business financial analysis and strategic insights that help owners understand performance, identify opportunities, and make informed decisions.",
     "signals_relevant": [
       "low_margin_visibility",
