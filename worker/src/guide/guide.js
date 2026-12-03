@@ -129,7 +129,9 @@ export function splitCards(text, audience, open, extras = {}) {
         const g = gapById(c.gap_id);
         const ok = checkGapAnswer(c.gap_id, redactText(String(c.answer ?? "")));
         if (ok.error) return null;
-        return { type: t, gap_id: g.id, question: g.question, field_id: ok.field_id, value: ok.value };
+        return ok.destination === "note"
+          ? { type: t, gap_id: g.id, question: g.question, destination: "note", value: ok.value }
+          : { type: t, gap_id: g.id, question: g.question, destination: "field", field_id: ok.field_id, value: ok.value };
       }
       if (t === "ask_team") return clip(c.question, 1000) ? { type: t, question: redactText(clip(c.question, 1000)) } : null;
       if (t === "book_call") {
@@ -174,7 +176,13 @@ export function splitCards(text, audience, open, extras = {}) {
 function gapsBlock(gaps) {
   if (!gaps.length) return "OPEN STORY QUESTIONS: none right now.";
   const lines = gaps.map((g) => {
-    const how = g.field ? (g.field.type === "option" ? `answer one of: ${g.field.options.join(" | ")}` : `answer as ${g.field.type}`) : "answered by a call or a question to the team, not a card";
+    const how = !g.field
+      ? "answered by a call or a question to the team, not a card"
+      : g.field.type === "option"
+        ? `answer one of: ${g.field.options.join(" | ")}`
+        : g.field.type === "note"
+          ? "their answer in their words goes to their advisor as a note"
+          : `answer as ${g.field.type}`;
     return `- [${g.id}] ${g.question} (why: ${g.why}; ${how})`;
   });
   return `OPEN STORY QUESTIONS (ask at most one, only when it fits what they asked; when they answer, offer an answer_gap card with

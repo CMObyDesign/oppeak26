@@ -19,6 +19,8 @@ export const FIELD_IDS = {
   married: "LENzKJ4RW4WR04rAVvo5",
   spouse_email: "Z8dNpHZvDQNjUwnXcHxz",
   spouses_email: "8TDjcIvfpaiRIaX3TiFw",
+  vital_operations: "XDZ7ffFbcRa4I7e2AK33",
+  vital_people: "OPwDaEXBl66yhgFd2r34",
 };
 
 export const STORY_GAPS = [
@@ -90,6 +92,44 @@ export const STORY_GAPS = [
     field: null, // answered with an upload
     audiences: ["client", "lead"],
   },
+  // People and operations: the drivers behind the numbers (onboarding "Your team", Client_Dashboard_Build_Reference
+  // section 11). No HighLevel field holds these yet, so the answer goes to the advisor as a team note.
+  {
+    id: "key_people",
+    when: { always: true },
+    empty: [],
+    question: "Besides you, who helps run the business, and what does each person look after?",
+    why: "Numbers move because of people. Knowing who runs what tells us who to ask and who owns each step.",
+    field: { type: "note" },
+    audiences: ["client"],
+  },
+  {
+    id: "key_person_risk",
+    when: { after: "key_people", field_in: { vital_people: ["Red", "Yellow"] } },
+    empty: [],
+    question: "If you were out for 30 days, what would stop working?",
+    why: "It shows where the business depends on one person.",
+    field: { type: "note" },
+    audiences: ["client"],
+  },
+  {
+    id: "ops_bottleneck",
+    when: { signals_any: ["low_margin_visibility", "ar_aging_90_plus_present"], field_in: { vital_operations: ["Red", "Yellow"] } },
+    empty: [],
+    question: "What's the one thing that most often goes wrong or runs late?",
+    why: "The usual hold-up is often what's driving the number.",
+    field: { type: "note" },
+    audiences: ["client", "lead"],
+  },
+  {
+    id: "books_contact",
+    when: { signals_any: ["bookkeeping_cleanup_needed", "monthly_close_absent_or_late"] },
+    empty: [],
+    question: "Who on your side handles the books, in case the team has a question?",
+    why: "So questions about the numbers go straight to the right person.",
+    field: { type: "note" },
+    audiences: ["client"],
+  },
   {
     id: "spouse",
     when: { field_in: { married: ["Yes"] } },
@@ -127,6 +167,7 @@ export function openGaps({ audience, profile = {}, signals = [], hints = [], ser
     const w = g.when;
     const fires =
       w.always ||
+      (w.after && done.has(w.after)) ||
       (w.signals_any ?? []).some((s) => sig.has(s)) ||
       (w.hints_any ?? []).some((h) => hint.has(h)) ||
       Object.entries(w.field_in ?? {}).some(([k, vals]) => vals.includes(String(profile[k] ?? "")));
@@ -134,7 +175,7 @@ export function openGaps({ audience, profile = {}, signals = [], hints = [], ser
     if (g.empty.length && g.empty.some((k) => filled(profile, k))) continue;
     out.push(g);
   }
-  // "timeline" fires for everyone; keep it behind any gap a signal or hint raised.
+  // Gaps that fire for everyone ("timeline", "key_people") go behind any gap a signal, hint or field raised.
   out.sort((a, b) => (a.when.always ? 1 : 0) - (b.when.always ? 1 : 0));
   return out.slice(0, limit);
 }
@@ -149,6 +190,7 @@ export function checkGapAnswer(gapId, answer) {
   if (!g.field) return { error: "This one is answered by talking to the team" };
   const v = typeof answer === "string" ? answer.trim() : "";
   if (!v) return { error: "Empty answer" };
+  if (g.field.type === "note") return { destination: "note", value: v.slice(0, 1000) }; // a team note for the advisor
   if (g.field.type === "option") {
     const hit = g.field.options.find((o) => o.toLowerCase() === v.toLowerCase());
     return hit ? { key: g.field.key, field_id: FIELD_IDS[g.field.key], value: hit } : { error: `Pick one of: ${g.field.options.join(", ")}` };

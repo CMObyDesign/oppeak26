@@ -23,9 +23,17 @@ const req = (path, token, body = {}) =>
 describe("gap map", () => {
   it("raises capital gaps from signals, keeps timeline last, and skips filled fields", () => {
     const g = openGaps({ audience: "client", signals: ["growth_capital_question"], profile: {} , limit: 5 });
-    assert.deepEqual(g.map((x) => x.id), ["other_assets", "cosigner", "liens", "timeline"]);
+    assert.deepEqual(g.map((x) => x.id), ["other_assets", "cosigner", "liens", "timeline", "key_people"]);
     const filled = openGaps({ audience: "client", signals: ["growth_capital_question"], profile: { property_address: "12 Main St", are_there_liens: "No" }, limit: 5 });
-    assert.deepEqual(filled.map((x) => x.id), ["cosigner", "timeline"]);
+    assert.deepEqual(filled.map((x) => x.id), ["cosigner", "timeline", "key_people"]);
+  });
+  it("people and operations: key people first, the 30-days-out question after it, answers go to the advisor", () => {
+    assert.ok(openGaps({ audience: "client", limit: 9 }).some((g) => g.id === "key_people"));
+    assert.ok(!openGaps({ audience: "client", limit: 9 }).some((g) => g.id === "key_person_risk"));
+    assert.ok(openGaps({ audience: "client", answered: ["key_people"], limit: 9 }).some((g) => g.id === "key_person_risk"));
+    assert.ok(openGaps({ audience: "client", profile: { vital_operations: "Red" }, limit: 9 }).some((g) => g.id === "ops_bottleneck"));
+    assert.deepEqual(checkGapAnswer("key_people", "Dev runs crews and fuel; Ana does the books"), { destination: "note", value: "Dev runs crews and fuel; Ana does the books" });
+    assert.ok(!openGaps({ audience: "lead", limit: 9 }).some((g) => g.id === "key_people"));
   });
   it("keeps the co-signer question for a sole owner", () => {
     assert.ok(openGaps({ audience: "client", signals: ["personal_credit_blocks_funding"], profile: { number_of_owners: "1" }, limit: 9 }).some((g) => g.id === "cosigner"));
