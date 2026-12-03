@@ -143,7 +143,10 @@ export function splitCards(text, audience, open, extras = {}) {
         const name = clip(c.name, 120);
         const email = clip(c.email, 200);
         if (!name || !EMAIL.test(email)) return null;
-        const phone = String(c.phone ?? "").replace(/[^\d+]/g, "").slice(0, 16);
+        // US numbers only (Liz, Dec 3): anyone else is reached by email. 10 digits, or 11 starting with 1.
+        const digits = String(c.phone ?? "").replace(/\D/g, "");
+        const us = digits.length === 11 && digits.startsWith("1") ? digits.slice(1) : digits;
+        const phone = /^[2-9]\d{9}$/.test(us) ? us : "";
         return { type: t, name, email, phone, goal: redactText(clip(c.goal, 300)) };
       }
       if (t === "text_line") {
@@ -160,8 +163,7 @@ export function splitCards(text, audience, open, extras = {}) {
     })
     .filter(Boolean)
     // Card text reaches the person too: cleaned of identity numbers, and dropped if it breaks a rule.
-    // The referral's phone and email were checked above and are kept as entered (a long international phone
-    // number would otherwise look like an account number).
+    // The referral's phone (US, 10 digits) and email were checked above and are kept as they are.
     .map((c) => (c.type === "send_referral" ? { ...redactDeep(c), phone: c.phone, email: c.email } : redactDeep(c)))
     .filter((c) => !Object.entries(c).some(([k, v]) => typeof v === "string" && !["calendar_id", "field_id", "gap_id", "email"].includes(k) && neverHits(v).length));
   // "asked" is not shown: it tells the portal which story question this reply asked, so it isn't asked again.

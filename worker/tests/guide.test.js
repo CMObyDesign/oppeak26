@@ -115,6 +115,8 @@ describe("cards", () => {
     assert.equal(redactText("Passport #X12345678 on file"), "Passport #[ID number removed] on file");
     assert.equal(redactText("Your business license is active."), "Your business license is active.");
     assert.equal(redactText("Business license 2024 renewal is due."), "Business license 2024 renewal is due.");
+    assert.equal(redactText("Driver's license: 05/01/2027 (expiration)"), "Driver's license: 05/01/2027 (expiration)");
+    assert.equal(redactText("License 2027-05-01"), "License 2027-05-01");
     assert.equal(redactText("SSN:    487654321"), "SSN:    [SSN removed]");
     assert.equal(redactText("DOB:      04/12/1980"), "DOB:      [date of birth removed]");
     assert.equal(redactText("Passport number:     X12345678"), "Passport number:     [ID number removed]");
@@ -137,7 +139,9 @@ describe("cards", () => {
     assert.equal(cards[1].keyword, "MYCFO 1042");
     assert.match(cards[1].text, /Text MYCFO 1042 to \+15550100000/);
     const intl = splitCards(`x<cards>[{"type":"send_referral","name":"Omar","email":"o@x.ae","phone":"+971501234567"}]</cards>`, "affiliate", []);
-    assert.equal(intl.cards[0].phone, "+971501234567");
+    assert.equal(intl.cards[0].phone, ""); // not a US number: email only
+    const us = splitCards(`x<cards>[{"type":"send_referral","name":"Ana","email":"a@b.co","phone":"+1 (555) 210-3000"}]</cards>`, "affiliate", []);
+    assert.equal(us.cards[0].phone, "5552103000");
     const none = splitCards(`x<cards>[{"type":"text_line"}]</cards>`, "affiliate", []);
     assert.equal(none.cards[0].ready, false);
   });
