@@ -71,6 +71,25 @@ describe("case workspace: read-doc", () => {
     assert.deepEqual(r.candidates.map((c) => c.value), [1535120]);
   });
 
+  it("keeps each figure's page, location and period type, and the company on the document", () => {
+    const r = parseReadDocReply(JSON.stringify({
+      entity: "Ridgeline Fabrication LLC",
+      candidates: [
+        { metric_id: "revenue_ttm", value: 598000, period: "2025", period_type: "full_year", page: 4, location: "Schedule C, line 1", quote: "598,000" },
+        { metric_id: "revenue_ttm", value: 455000, period: "Jan to Jun 2026", period_type: "weird", page: "2", location: "top", quote: "455,000" },
+        { metric_id: "revenue_ttm", value: 460000, period: "Jan to Jun 2026", period_type: "part_year", page: "two", location: "top", quote: "460,000" },
+        { metric_id: "revenue_ttm", value: 1700000, period: "Year 1", is_projection: true, page: 0, quote: "1,700,000" },
+      ],
+    }));
+    assert.equal(r.entity, "Ridgeline Fabrication LLC");
+    assert.deepEqual(r.candidates.map((c) => [c.page, c.location, c.period_type]), [
+      [4, "Schedule C, line 1", "full_year"],
+      [2, "top", "unknown"], // a page sent as "2" is read as 2
+      [null, "", "part_year"], // a page that isn't a whole number is dropped, and its location with it
+      [null, "", "forecast"], // a projection with no period type is a forecast
+    ]);
+  });
+
   it("keeps only figures that fit their metric, once each, and marks projections", () => {
     const r = parseReadDocReply("Here: " + READING);
     assert.equal(r.doc_kind, "tax_return");
@@ -114,7 +133,7 @@ const BODY = {
   contactId: "c1",
   contact_name: "Tye Jefferson",
   documents: [
-    { filename: "2025 return.pdf", doc_label: "2025 federal return", summary: "Owes tax.", key_facts: [{ fact: "Owes $155K" }] },
+    { filename: "2025 return.pdf", doc_label: "2025 federal return", entity: "Brandon Trotter", summary: "Owes tax.", key_facts: [{ fact: "Owes $155K" }] },
     { filename: "Bill of sale.pdf", doc_label: "Bill of sale", summary: "Printer bought for $526K." },
     { filename: "Bill of sale copy.pdf", doc_label: "Bill of sale" },
   ],
@@ -127,7 +146,7 @@ describe("case workspace: build-base", () => {
   it("needs readings and sends every one, with notes and confirmed facts", () => {
     assert.match(cleanBuildBaseBody({ contactId: "c1" }).error, /Read the documents/);
     const text = buildBaseContent(cleanBuildBaseBody(BODY));
-    for (const s of ["### 2025 return.pdf", "### Bill of sale.pdf", "### Bill of sale copy.pdf", "revenue_ttm · 535120", "Liz, Nov 23", "owner: Who owns it? → Brandon, 100%", "Tye Jefferson"]) assert.ok(text.includes(s), s);
+    for (const s of ["### 2025 return.pdf", "### Bill of sale.pdf", "### Bill of sale copy.pdf", "revenue_ttm · 535120", "Liz, Nov 23", "owner: Who owns it? → Brandon, 100%", "Tye Jefferson", "figures are for Brandon Trotter"]) assert.ok(text.includes(s), s);
   });
 
   it("drops sources that aren't real files or notes, and always has goal, challenge, owner first", () => {
