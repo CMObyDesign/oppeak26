@@ -74,8 +74,9 @@ export async function handleStaffAsk(request, env, { checkPassword, fetchImpl = 
   if (clean.error) return json({ success: false, error: clean.error }, 400);
 
   const system = [
-    { type: "text", text: STAFF_ASK_SYSTEM, cache_control: { type: "ephemeral" } },
-    { type: "text", text: `<context>\n${clean.context || "(no context: a general question)"}\n</context>` },
+    { type: "text", text: STAFF_ASK_SYSTEM },
+    // The cache mark sits after the case briefing, so follow-up questions on the same case reuse it.
+    { type: "text", text: `<context>\n${clean.context || "(no context: a general question)"}\n</context>`, cache_control: { type: "ephemeral" } },
   ];
   let res;
   try {
