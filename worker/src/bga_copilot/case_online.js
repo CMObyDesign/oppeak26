@@ -81,7 +81,8 @@ Growth Analysis. Use web search and web fetch to find, for THIS business only:
 - social: its Facebook, Instagram, LinkedIn, TikTok or YouTube. How active, how many followers.
 - filing: the state business registry record (and any other public filing, like a UCC lien or a federal
   registration): legal name, entity type, status (active or not), formation date, the officers or managers
-  listed, and the EIN when the record shows it.
+  listed, and the EIN when the record shows it. Also look for assumed, trade or fictitious names (DBAs)
+  registered by the business or the owner, and say which legal entity each DBA belongs to.
 - assets: public property and ownership records. Search the county assessor or appraiser and the recorder by
   the business name, the owner's name and the business address: who owns the business address (owned or
   leased, owner of record), real estate the business or the owner holds (address, assessed or market value,

@@ -36,6 +36,8 @@ export const FIXED_FACTS = [
   { key: "goal", question: "The goal" },
   { key: "challenge", question: "The main challenge" },
   { key: "owner", question: "Who owns the business?" },
+  // A DBA is the same business: once confirmed, every name here counts as the client's on documents.
+  { key: "names", question: "What is the legal name, and what other names does the business use (DBAs)?" },
 ];
 const MAX_FACTS = 12;
 export const PERIOD_TYPES = ["full_year", "part_year", "trailing_12", "point_in_time", "stated_annual", "forecast", "unknown"];
@@ -256,7 +258,10 @@ Rules:
   win: a risk that paid off, a positive outcome; today: the challenge they face now.
   The last step is always today, and it ties to the confirmed goal when there is one. Start with a goal when the
   file shows one. Only use a beat the sources support: never invent a lesson, a motive or an outcome.
-- facts: always include goal, challenge and owner, then up to 9 questions a lender or advisor must have answered
+- names: the legal entity name and every other name the business uses (DBA, trade or assumed names), as
+  "Legal: <name>. Also uses: <name>, <name>." from a filing or document that shows it. When documents use names
+  that don't match and no source says one is a DBA of the other, leave it empty: it becomes a question.
+- facts: always include goal, challenge, owner and names, then up to 8 questions a lender or advisor must have answered
   (who a named person is, which entity holds an asset, whether taxes owed were paid, what months a statement
   covers, whether demand is signed orders). Suggest an answer only when a document or note states it, and name
   that source. Otherwise leave suggested and source empty: it becomes a question for the client.

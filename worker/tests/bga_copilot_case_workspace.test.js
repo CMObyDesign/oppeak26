@@ -206,7 +206,7 @@ describe("case workspace: build-base", () => {
       const j = await res.json();
       assert.equal(res.status, 200);
       assert.equal(j.documents_read, 3);
-      assert.equal(j.facts.length, 3);
+      assert.equal(j.facts.length, 4); // goal, challenge, owner, names (legal name and DBAs)
     } finally { s.restore(); }
   });
 });
