@@ -145,7 +145,9 @@ export function cleanRoadmapBody(body) {
     .filter((n) => n.name && n.value && fileNames.has(n.source));
   const notes = list(body.notes, 50).map((n) => ({ text: str(n?.text, 4000), by: str(n?.by, 120) })).filter((n) => n.text);
   const warnings = list(body.warnings, 6).map((w) => str(`${w?.title ?? ""}: ${w?.text ?? ""}`, 400));
-  const story = { headline: str(body.story?.headline, 300), steps: list(body.story?.steps, 6).map((s) => `${str(s?.when, 40)}: ${str(s?.what, 400)} (${str(s?.source, 200)})`) };
+  // Up to 7 steps, as build-base writes them; the beat (goal, decision, trouble…) travels with each step.
+  const beat = (s) => (/^(goal|decision|trouble|good_intention|lesson|win|today)$/.test(String(s?.beat ?? "")) ? ` [${String(s.beat).replace("_", " ")}${s.beat === "lesson" && typeof s?.learned === "boolean" ? (s.learned ? ", learned" : ", not learned yet") : ""}]` : "");
+  const story = { headline: str(body.story?.headline, 300), steps: list(body.story?.steps, 7).map((s) => `${str(s?.when, 40)}${beat(s)}: ${str(s?.what, 400)} (${str(s?.source, 200)})`) };
   return { contactId, goal, confirmed, numbers, unconfirmed, documents, notes, warnings, story };
 }
 

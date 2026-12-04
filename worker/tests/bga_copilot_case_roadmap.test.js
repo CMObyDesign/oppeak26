@@ -55,6 +55,12 @@ describe("case workspace roadmap", () => {
   it("needs a confirmed goal", () => {
     assert.match(cleanRoadmapBody({ contactId: "c1" }).error, /goal/);
     assert.equal(cleanRoadmapBody(BODY).goal, BODY.goal);
+    // All seven story steps reach the roadmap, beats included; the last (today) isn't cut.
+    const steps = Array.from({ length: 7 }, (_, i) => ({ when: String(2020 + i), what: `Step ${i + 1}`, source: "Chase.pdf", beat: i === 6 ? "today" : i === 4 ? "lesson" : "decision", learned: i === 4 ? false : undefined }));
+    const st = cleanRoadmapBody({ ...BODY, story: { headline: "H", steps } }).story.steps;
+    assert.equal(st.length, 7);
+    assert.match(st[6], /^2026 \[today\]: Step 7/);
+    assert.match(st[4], /\[lesson, not learned yet\]/);
   });
 
   it("labels what is confirmed, verified and unconfirmed, and sends the catalog without prices", () => {
