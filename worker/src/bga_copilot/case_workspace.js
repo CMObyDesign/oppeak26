@@ -58,7 +58,7 @@ Reply with JSON only:
  "self_prepared":<true if the business owner or a related party prepared/signed it rather than an independent CPA, bank, lender or agency; false otherwise>,
  "summary":"<2-3 plain sentences: what this document tells us about the business and why it matters>",
  "key_facts":[{"fact":"<one fact: an entity, a person and their role, an amount owed, an asset, a date, a lien>","quote":"<short exact quote>"}],
- "legal":<for legal papers, contracts, bills of sale, titles, leases, loan or security agreements, entity filings and anything signed with terms: {"parties":[{"name":"<as written>","role":"<buyer, seller, borrower, lender, guarantor, member, landlord…>"}],"ownership":[{"owner":"<person or company>","share":"<e.g. 100%, 51%, or empty>","of":"<what they own: the company, an asset>"}],"signed_by":["<name, title, date as written>"],"obligations":["<who owes what to whom, amounts, payment terms, personal guarantees>"],"liens":["<liens, collateral, security interests, UCC filings; or 'free and clear' when it says so>"],"dates":[{"what":"<signed, effective, expires, renews, due>","date":"<as written>"}],"concerns":["<missing signatures, unsigned pages, names that don't match, blanks, terms that put the business at risk>"]}; otherwise null>,
+ "legal":<for legal papers, contracts, bills of sale, titles, leases, loan or security agreements, entity filings and anything signed with terms: {"parties":[{"name":"<as written>","role":"<buyer, seller, borrower, lender, guarantor, member, landlord…>","page":<n or null>}],"ownership":[{"owner":"<person or company>","share":"<e.g. 100%, 51%, or empty>","of":"<what they own: the company, an asset>","page":<n or null>}],"signed_by":[{"text":"<name, title, date as written>","page":<n or null>}],"obligations":[{"text":"<who owes what to whom, amounts, payment terms, personal guarantees>","page":<n or null>}],"liens":[{"text":"<liens, collateral, security interests, UCC filings; or 'free and clear' when it says so>","page":<n or null>}],"dates":[{"what":"<signed, effective, expires, renews, due>","date":"<as written>","page":<n or null>}],"concerns":[{"text":"<missing signatures, unsigned pages, names that don't match, blanks, terms that put the business at risk>","severity":"high|medium|note","page":<n or null>}],"references":[{"what":"<another document this one relies on or refers to, e.g. 'master agreement', 'operating agreement', 'Exhibit A'>","page":<n or null>}]}; otherwise null>,
  "candidates":[{"metric_id":"<id>","value":<per shape>,"period":"<period label>","period_type":"<one of: ${PERIOD_TYPES.join(", ")}>","as_of":"<YYYY-MM-DD for point-in-time balances, else empty>","is_projection":<true if forecast/projected/pro forma>,"confidence":"high|medium|low","page":<page number the figure is on, 1 = first page, or null if unknown>,"location":"<where in the document, e.g. 'Schedule C, line 1', 'summary table', 'bottom line', or a CSV's row and column; or empty>","quote":"<short exact quote>"}]}
 
 Canonical metrics:
@@ -76,6 +76,12 @@ Rules:
 - legal: fill it for legal papers, contracts, bills of sale, titles, leases, loan or security agreements, entity filings
   (articles, operating agreements, registrations) and loan applications. Only what the document states. Up to 8 items
   per list. Otherwise null.
+- page on every legal line: the page it is on (1 = first page), or null when you can't see it. Never guess.
+- Concern severity: high = it can stop a loan or put the business or its owner at real risk (who holds title is
+  unclear, a missing signature on a key page, a personal guarantee nobody mentioned, a lien on the collateral);
+  medium = it needs an answer before the plan relies on it; note = worth knowing, no action needed.
+- references: other documents this one relies on or points to (a master agreement, an operating agreement, an
+  exhibit, a schedule, a prior contract), so the team can check the file has them. Only ones the document names.
 - An identity document (driver's license, passport, ID card): doc_kind "id" and doc_label only. No summary detail,
   no key facts, no figures, no legal read.
 - Never copy a Social Security or taxpayer ID number, a date of birth, a driver's license number, or a full bank,
@@ -165,16 +171,31 @@ export function parseReadDocReply(text) {
 
 const list = (v, n, each) => (Array.isArray(v) ? v : []).map(each).filter(Boolean).slice(0, n);
 /** The legal and ownership read, or null when the document had none. */
+const SEVERITY = ["high", "medium", "note"];
+const pageOf = (v) => (Number.isInteger(v) && v > 0 && v < 10000 ? v : null);
+// A legal line, from the new shape ({text, page}) or the old one (a plain string).
+const line = (n) => (x) => {
+  const text = typeof x === "string" ? str(x, n) : str(x?.text, n);
+  return text ? { text, page: typeof x === "string" ? null : pageOf(x?.page) } : null;
+};
 export function parseLegal(l) {
   if (!l || typeof l !== "object" || Array.isArray(l)) return null;
   const out = {
-    parties: list(l.parties, 8, (x) => (str(x?.name, 160) ? { name: str(x.name, 160), role: str(x?.role, 60) } : null)),
-    ownership: list(l.ownership, 8, (x) => (str(x?.owner, 160) ? { owner: str(x.owner, 160), share: str(x?.share, 20), of: str(x?.of, 160) } : null)),
-    signed_by: list(l.signed_by, 8, (x) => str(x, 200) || null),
-    obligations: list(l.obligations, 8, (x) => str(x, 300) || null),
-    liens: list(l.liens, 8, (x) => str(x, 300) || null),
-    dates: list(l.dates, 8, (x) => (str(x?.what, 60) && str(x?.date, 40) ? { what: str(x.what, 60), date: str(x.date, 40) } : null)),
-    concerns: list(l.concerns, 8, (x) => str(x, 300) || null),
+    parties: list(l.parties, 8, (x) => (str(x?.name, 160) ? { name: str(x.name, 160), role: str(x?.role, 60), page: pageOf(x?.page) } : null)),
+    ownership: list(l.ownership, 8, (x) => (str(x?.owner, 160) ? { owner: str(x.owner, 160), share: str(x?.share, 20), of: str(x?.of, 160), page: pageOf(x?.page) } : null)),
+    signed_by: list(l.signed_by, 8, line(200)),
+    obligations: list(l.obligations, 8, line(300)),
+    liens: list(l.liens, 8, line(300)),
+    dates: list(l.dates, 8, (x) => (str(x?.what, 60) && str(x?.date, 40) ? { what: str(x.what, 60), date: str(x.date, 40), page: pageOf(x?.page) } : null)),
+    // An older reading has no severity: medium, so it still asks for a decision.
+    concerns: list(l.concerns, 8, (x) => {
+      const c = line(300)(x);
+      return c ? { ...c, severity: SEVERITY.includes(x?.severity) ? x.severity : "medium" } : null;
+    }),
+    references: list(l.references, 8, (x) => {
+      const what = typeof x === "string" ? str(x, 160) : str(x?.what, 160);
+      return what ? { what, page: typeof x === "string" ? null : pageOf(x?.page) } : null;
+    }),
   };
   return Object.values(out).some((v) => v.length) ? out : null;
 }
@@ -185,11 +206,13 @@ export function legalLines(l) {
   const lines = [];
   if (l.parties?.length) lines.push(`- Parties: ${l.parties.map((x) => (x.role ? `${x.name} (${x.role})` : x.name)).join("; ")}`);
   if (l.ownership?.length) lines.push(`- Ownership: ${l.ownership.map((x) => [x.owner, x.share, x.of && `of ${x.of}`].filter(Boolean).join(" ")).join("; ")}`);
-  if (l.signed_by?.length) lines.push(`- Signed by: ${l.signed_by.join("; ")}`);
-  for (const o of l.obligations ?? []) lines.push(`- Obligation: ${o}`);
-  for (const o of l.liens ?? []) lines.push(`- Lien or collateral: ${o}`);
+  const t = (x) => (typeof x === "string" ? x : x?.text ?? "");
+  if (l.signed_by?.length) lines.push(`- Signed by: ${l.signed_by.map(t).join("; ")}`);
+  for (const o of l.obligations ?? []) lines.push(`- Obligation: ${t(o)}`);
+  for (const o of l.liens ?? []) lines.push(`- Lien or collateral: ${t(o)}`);
   if (l.dates?.length) lines.push(`- Dates: ${l.dates.map((d) => `${d.what} ${d.date}`).join("; ")}`);
-  for (const o of l.concerns ?? []) lines.push(`- Legal concern: ${o}`);
+  for (const o of l.concerns ?? []) lines.push(`- Legal concern${o?.severity ? ` (${o.severity})` : ""}: ${t(o)}`);
+  if (l.references?.length) lines.push(`- Refers to: ${l.references.map((x) => (typeof x === "string" ? x : x.what)).join("; ")}`);
   return lines;
 }
 
