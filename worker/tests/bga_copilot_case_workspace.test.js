@@ -149,6 +149,21 @@ describe("case workspace: build-base", () => {
     for (const s of ["### 2025 return.pdf", "### Bill of sale.pdf", "### Bill of sale copy.pdf", "revenue_ttm · 535120", "Liz, Nov 23", "owner: Who owns it? → Brandon, 100%", "Tye Jefferson", "figures are for Brandon Trotter"]) assert.ok(text.includes(s), s);
   });
 
+  it("keeps a story beat per step (and learned only on lessons), drops unknown beats", () => {
+    const clean = cleanBuildBaseBody(BODY);
+    const out = parseBuildBaseReply(JSON.stringify({
+      story: { headline: "Set out to grow; taxes now stand in the way.", steps: [
+        { when: "2024", beat: "goal", learned: true, what: "Set out to triple the shop.", source: "Bill of sale.pdf" },
+        { when: "2025", beat: "lesson", learned: false, what: "Spending still mixed.", source: "Bill of sale.pdf" },
+        { when: "2025", beat: "lesson", learned: "maybe", what: "Unclear.", source: "Bill of sale.pdf" },
+        { when: "2026", beat: "villain", what: "Odd.", source: "Bill of sale.pdf" },
+        { when: "2026", beat: "today", what: "Needs a loan.", source: "Bill of sale.pdf" },
+      ] },
+      facts: [], warnings: [],
+    }), clean);
+    assert.deepEqual(out.story.steps.map((s) => [s.beat, s.learned]), [["goal", null], ["lesson", false], ["lesson", null], ["", null], ["today", null]]);
+  });
+
   it("drops sources that aren't real files or notes, and always has goal, challenge, owner first", () => {
     const clean = cleanBuildBaseBody(BODY);
     const out = parseBuildBaseReply(JSON.stringify({
