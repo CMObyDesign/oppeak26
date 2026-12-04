@@ -106,3 +106,16 @@ describe("case workspace: review and deliver", () => {
     assert.deepEqual(r.client_view.steps, ["a"]);
   });
 });
+
+it("the red-team check and call prep see the whole roadmap (up to 25 findings and 25 actions)", () => {
+  const many = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+  const r = cleanRoadmap({
+    findings: many(20, (i) => ({ kind: "weak_spot", vital_sign: "Money", text: `Finding ${i} ${"x".repeat(400)}`, evidence: "e", source: "s" })),
+    actions: many(18, (i) => ({ id: `A${i + 1}`, what: `Action ${i}`, owner: "Client", due: "Week 2", number: "n", start: "a", target: "b" })),
+    client_view: { title: "t", intro: "i", steps: ["s"], closing: "c" },
+    path: [],
+  });
+  assert.equal(r.findings.length, 20);
+  assert.equal(r.actions.length, 18);
+  assert.ok(r.findings[0].text.length > 400);
+});
