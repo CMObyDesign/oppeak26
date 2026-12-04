@@ -303,7 +303,7 @@ export function parseRoadmapReply(text, c, catalog) {
     }
     if (doc && (!quote || !norm(known).includes(norm(quote)))) quote = "";
     if (doc && !quote) unconfirmed = true;
-    if (!claimFits(`${str(f?.text, 300)} ${str(f?.evidence, 300)}`, `${known} ${quote}`)) unconfirmed = true;
+    if (!claimFits(`${str(f?.text, 500)} ${str(f?.evidence, 300)}`, `${known} ${quote}`)) unconfirmed = true;
     const item = {
       kind: FINDING_KINDS.includes(f?.kind) ? f.kind : "",
       vital_sign: VITAL_SIGNS.includes(f?.vital_sign) ? f.vital_sign : "",

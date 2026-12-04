@@ -240,3 +240,14 @@ it("a long finding is kept whole up to 500 characters, not cut mid-word at 300",
   const out = parseRoadmapReply(JSON.stringify({ ...REPLY, findings: [{ ...REPLY.findings[0], text: long }, ...REPLY.findings.slice(1)] }), c, CATALOG);
   assert.equal(out.findings[0].text.length, long.trim().length);
 });
+
+it("a figure after the first 300 characters of a finding is still checked against its source", () => {
+  const c = cleanRoadmapBody(BODY);
+  const f0 = { ...REPLY.findings[1], quote: "", unconfirmed: false }; // a team-note finding with no figures
+  const pad = " and the owner says customers come back every season";
+  const text = `${f0.text}${pad.repeat(8)}`.slice(0, 380) + " Revenue is $9M.";
+  const out = parseRoadmapReply(JSON.stringify({ ...REPLY, findings: [{ ...f0, text }] }), c, CATALOG);
+  const got = out.findings.find((f) => f.text.endsWith("Revenue is $9M."));
+  assert.ok(got, "kept");
+  assert.equal(got.unconfirmed, true);
+});
