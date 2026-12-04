@@ -74,6 +74,14 @@ describe("case workspace roadmap", () => {
     assert.ok(!t.includes("999"));
   });
 
+  it("keeps while_waiting only on an early action (weeks 1 to 4)", () => {
+    const c = cleanRoadmapBody(BODY);
+    const base = REPLY.actions.find((a) => a.owner === "Accounting" && /1$/.test(a.due)) ?? REPLY.actions[1];
+    const reply = { ...REPLY, actions: [{ ...base, while_waiting: true, due: "Week 2" }, { ...base, while_waiting: true, due: "Week 9" }, { ...base, while_waiting: "yes", due: "Week 1" }] };
+    const out = parseRoadmapReply(JSON.stringify(reply), c, CATALOG);
+    assert.deepEqual(out.actions.map((a) => a.while_waiting), [true, false, false]);
+  });
+
   it("keeps grounded findings, complete actions, known services; removes IDs", () => {
     const c = cleanRoadmapBody(BODY);
     const out = parseRoadmapReply(JSON.stringify(REPLY), c, CATALOG);

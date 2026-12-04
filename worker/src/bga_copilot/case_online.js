@@ -19,6 +19,8 @@ const MAX_ROUNDS = 3; // the first request plus up to two pause_turn continuatio
 export const ONLINE_KINDS = ["website", "google", "reviews", "social", "filing", "assets", "news", "other"];
 // The kinds every lookup looks for (news and other are extras).
 const LOOKED_FOR = ["website", "google", "reviews", "social", "filing", "assets"];
+const TAKEAWAY_IMPACT = ["strength", "risk", "opportunity", "question"];
+const TAKEAWAY_FOR = ["capital", "marketing", "credit", "tax", "operations", "other"];
 // Kinds whose point is an address: a property record or a filing. Their street addresses stay.
 const ADDRESS_KINDS = new Set(["assets", "filing"]);
 
@@ -104,7 +106,13 @@ When you are done, reply with JSON only:
 {"readings":[{"kind":"website|google|reviews|social|filing|assets|news|other","title":"<short name of the page>",
   "url":"<the page url>","match":"sure|likely|unsure","facts":[{"fact":"<one plain sentence>","quote":"<exact words>"}]}],
  "not_found":["<kind you looked for and could not find>"],
- "summary":"<two short sentences, at most 60 words: how this business shows up online (and any owned property with equity), and the one thing the advisor should ask about; plus the county site to check by hand, when property records couldn't be opened>"}`;
+ "summary":"<two short sentences, at most 60 words: how this business shows up online (and any owned property with equity), and the one thing the advisor should ask about; plus the county site to check by hand, when property records couldn't be opened>",
+ "takeaways":[{"point":"<one short sentence an advisor can act on>","impact":"strength|risk|opportunity|question","for":"capital|marketing|credit|tax|operations|other","url":"<the url of the reading it rests on>"}]}
+
+Takeaways: up to 5, what this means for the Business Growth Analysis, most important first. Each rests on one of
+your readings (its url). strength: something a lender or customer will see well; risk: something that could hurt
+the case (liens, a lapsed filing, bad reviews); opportunity: something to build on (equity, an unused channel);
+question: something only the client can answer (an address on record, who owns a property). No guesses.`;
 
 export function onlineRequest(facts) {
   const L = ["Look this business up online."];
@@ -254,8 +262,18 @@ export function parseOnlineReply(text, pages) {
   // What came back empty is "not found", whatever the model said: every kind we look for that has no reading.
   const got = new Set(readings.map((r) => r.kind));
   const not_found = LOOKED_FOR.filter((k) => !got.has(k));
+  // Takeaways: each must rest on a reading kept above (its url), so none stands on a page that failed the checks.
+  const kept = new Set(readings.map((r) => normUrl(r.url)));
+  const takeaways = list(p.takeaways, 5)
+    .map((t) => ({
+      point: scrub(str(t?.point, 300)),
+      impact: TAKEAWAY_IMPACT.includes(t?.impact) ? t.impact : "question",
+      for: TAKEAWAY_FOR.includes(t?.for) ? t.for : "other",
+      url: readings.find((r) => normUrl(r.url) === normUrl(t?.url))?.url ?? "",
+    }))
+    .filter((t) => t.point && kept.has(normUrl(t.url)));
   // The summary is the model's own words: kept only when something it found passed the checks.
-  return { readings, not_found, summary: readings.length ? scrub(str(p.summary, 1200)) : "" };
+  return { readings, not_found, summary: readings.length ? scrub(str(p.summary, 1200)) : "", takeaways };
 }
 
 // ---- handler ----------------------------------------------------------------------------------

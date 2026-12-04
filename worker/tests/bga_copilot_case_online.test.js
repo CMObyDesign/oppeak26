@@ -106,6 +106,20 @@ describe("case workspace: the business online", () => {
     assert.deepEqual(out.not_found, ["google", "reviews", "filing", "assets"]);
   });
 
+  it("keeps takeaways only when they rest on a kept reading", () => {
+    const out = parseOnlineReply(reply({
+      readings: [{ kind: "website", title: "Pivot Solar site", url: "https://www.pivotsolar.com/", match: "sure", facts: [{ fact: "Installs residential solar in Central Texas.", quote: "installs residential solar across Central Texas" }] }],
+      summary: "Active site.",
+      takeaways: [
+        { point: "Active website with clear offers: a strength for marketing.", impact: "strength", for: "marketing", url: "https://pivotsolar.com" },
+        { point: "Rests on an invented page.", impact: "risk", for: "capital", url: "https://sos.state.tx.us/fake" },
+        { point: "Unknown impact becomes a question.", impact: "panic", for: "weird", url: "https://www.pivotsolar.com/" },
+      ],
+    }), seenPages(BLOCKS));
+    assert.deepEqual(out.takeaways.map((t) => [t.impact, t.for]), [["strength", "marketing"], ["question", "other"]]);
+    assert.equal(out.takeaways[0].url, out.readings[0].url); // the reading's own url
+  });
+
   it("a fetched PDF can't be checked, so it yields nothing", () => {
     const pdf = { type: "web_fetch_tool_result", tool_use_id: "f2", content: { type: "web_fetch_result", url: "https://sos.state.tx.us/filing.pdf", content: { type: "document", source: { type: "base64", media_type: "application/pdf", data: "JVBER" } } } };
     const out = parseOnlineReply(reply({ readings: [{ kind: "filing", url: "https://sos.state.tx.us/filing.pdf", facts: [{ fact: "Active LLC.", quote: "Status: Active" }] }] }), seenPages([...BLOCKS, pdf]));
