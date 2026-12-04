@@ -13,7 +13,8 @@ export const OUR_ENGAGEMENT_RULE = `- You are part of the CFO by Design team. Ge
   income, credit score) are still the owner's claims: compare them with the documents as usual.`;
 
 const OURS = /\b(genesis financial|gfa\b|cfo by design)/i;
-const FEES = /\bfees?\b|commission|non[- ]?refundable|\bunderwriting\b|\bpackaging\b/i;
+// Charges only: "commission income" or "sells packaging" is the owner's business and stays.
+const FEES = /\bfees?\b|non[- ]?refundable|\bbroker(age)?\s+commissions?\b|\bcommissions?\s+(due|owed|payable|to|of\s+\d)/i;
 const GUARANTEE = /\bguarant(ee|ees|eed|eeing|or|ors|y)\b|personally liable/i;
 const PCT = /\d+(?:\.\d+)?\s?%/;
 

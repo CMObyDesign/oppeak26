@@ -64,6 +64,19 @@ describe("our engagement (GFA dba CFO by Design)", () => {
     assert.deepEqual(r.legal.obligations, []);
   });
 
+  it("the owner's own income and business stay, even when they use fee-like words", () => {
+    const r = parseReadDocReply(
+      reply({
+        doc_label: "CFO by Design loan application",
+        summary: "Owner reports annual commission income of $150,000. The business sells packaging supplies. A broker commission of 6% is due at closing.",
+        key_facts: [{ fact: "Owner reports annual commission income of $150,000", quote: "commission income 150000" }, { fact: "The business sells packaging supplies", quote: "packaging supplies" }],
+        legal: { parties: [], obligations: [], concerns: [], signed_by: [], ownership: [], liens: [], dates: [] },
+      }),
+    );
+    assert.equal(r.summary, "Owner reports annual commission income of $150,000. The business sells packaging supplies.");
+    assert.equal(r.key_facts.length, 2);
+  });
+
   it("an outside broker's papers are read as usual, fees and all", () => {
     const outside = reply({ doc_label: "Broker agreement (Acme Capital)", prepared_by: "Acme Capital", legal: { parties: [{ name: "Acme Capital", role: "broker" }], obligations: ["Client owes Acme a 6% success fee"], concerns: ["Success fee is high"], signed_by: [], ownership: [], liens: [], dates: [] } });
     const r = parseReadDocReply(outside.replaceAll("Genesis Financial Associates", "Acme Capital"));
