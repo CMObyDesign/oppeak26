@@ -233,3 +233,10 @@ it("roadmap asks for depth and balance: 15+ findings, a strength and an opportun
   assert.match(ROADMAP_SYSTEM, /as many actions as it takes/);
   assert.doesNotMatch(ROADMAP_SYSTEM, /3 to 7 actions/);
 });
+
+it("a long finding is kept whole up to 500 characters, not cut mid-word at 300", () => {
+  const c = cleanRoadmapBody(BODY);
+  const long = `${REPLY.findings[0].text} ${"and the lender will ask about it ".repeat(9)}`.slice(0, 450);
+  const out = parseRoadmapReply(JSON.stringify({ ...REPLY, findings: [{ ...REPLY.findings[0], text: long }, ...REPLY.findings.slice(1)] }), c, CATALOG);
+  assert.equal(out.findings[0].text.length, long.trim().length);
+});

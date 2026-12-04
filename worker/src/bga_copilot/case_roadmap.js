@@ -307,7 +307,7 @@ export function parseRoadmapReply(text, c, catalog) {
     const item = {
       kind: FINDING_KINDS.includes(f?.kind) ? f.kind : "",
       vital_sign: VITAL_SIGNS.includes(f?.vital_sign) ? f.vital_sign : "",
-      text: clean(f?.text, 300),
+      text: clean(f?.text, 500),
       evidence: clean(f?.evidence, 300),
       source: redact(source),
       quote: redact(quote),
