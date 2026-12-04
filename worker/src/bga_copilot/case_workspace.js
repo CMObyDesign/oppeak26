@@ -230,6 +230,9 @@ export async function handleReadDoc(request, env, { checkPassword, fetchImpl = f
 
 // ---- build-base -------------------------------------------------------------------------------
 
+// The business story's beats (the portal labels each step with one). Anything else is dropped.
+const BEATS = new Set(["goal", "decision", "trouble", "good_intention", "lesson", "win", "today"]);
+
 export const BUILD_BASE_SYSTEM = `You are Solomon, helping the CFO by Design team understand a small business before a Business
 Growth Analysis. You get a reading of EVERY document in the client's file (one entry per file, with a legal and
 ownership read for legal papers and contracts), the client's own intake answers, the team's notes, the figures
@@ -237,15 +240,22 @@ found, and the facts staff already confirmed. Your job is to make sense of the w
 happened, in what order, and what doesn't add up.
 
 Reply with JSON only:
-{"story":{"headline":"<one sentence: how this business got where it is, in plain words>",
-          "steps":[{"when":"<year or month>","what":"<one sentence>","source":"<exact file name, 'Intake answers', or 'Team note'>"}]},
+{"story":{"headline":"<one sentence, told as the arc: what they set out to do, what happened, where it leaves them>",
+          "steps":[{"when":"<year, or month and year>","beat":"<goal|decision|trouble|good_intention|lesson|win|today>","learned":<true|false|null, lessons only>,"what":"<one sentence>","source":"<exact file name, 'Intake answers', or 'Team note'>"}]},
  "facts":[{"key":"<goal|challenge|owner|short_snake_case>","question":"<the question>","suggested":"<answer, or empty>","source":"<exact file name, 'Intake answers', 'Team note', or empty>"}],
  "warnings":[{"title":"<2-4 words>","text":"<one sentence: what disagrees and where>"}],
  "number_flags":{"<metric_id>":"<one plain sentence when the figures for this metric conflict or look wrong; omit otherwise>"},
  "duplicates":[["<file name>","<file name>"]]}
 
 Rules:
-- Read the whole file before writing. The story is 3 to 6 steps in time order, each from a named source.
+- Read the whole file before writing. The story is 3 to 7 steps in time order, each from a named source.
+- Tell it as a business story, not a list of dates. Each step has one beat:
+  goal: what they set out to do (the ambition); decision: a choice they made, good or poor, and the risk taken;
+  trouble: what went wrong, or the cost of a decision; good_intention: they meant well, even if it backfired;
+  lesson: what the record shows they learned (learned true) or keep repeating (learned false; null if unclear);
+  win: a risk that paid off, a positive outcome; today: the challenge they face now.
+  The last step is always today, and it ties to the confirmed goal when there is one. Start with a goal when the
+  file shows one. Only use a beat the sources support: never invent a lesson, a motive or an outcome.
 - facts: always include goal, challenge and owner, then up to 9 questions a lender or advisor must have answered
   (who a named person is, which entity holds an asset, whether taxes owed were paid, what months a statement
   covers, whether demand is signed orders). Suggest an answer only when a document or note states it, and name
@@ -332,9 +342,12 @@ export function parseBuildBaseReply(text, clean) {
     return "";
   };
   const steps = (Array.isArray(p.story?.steps) ? p.story.steps : [])
-    .map((s) => ({ when: str(s?.when, 40), what: str(s?.what, 400), source: okSource(s?.source) }))
+    .map((s) => {
+      const beat = BEATS.has(String(s?.beat ?? "")) ? String(s.beat) : "";
+      return { when: str(s?.when, 40), what: str(s?.what, 400), source: okSource(s?.source), beat, learned: beat === "lesson" && typeof s?.learned === "boolean" ? s.learned : null };
+    })
     .filter((s) => s.when && s.what)
-    .slice(0, 6);
+    .slice(0, 7);
   const facts = [];
   const keys = new Set();
   for (const f of Array.isArray(p.facts) ? p.facts : []) {
