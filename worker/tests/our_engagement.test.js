@@ -35,7 +35,9 @@ const reply = (over = {}) =>
 describe("our engagement (GFA dba CFO by Design)", () => {
   it("is ours by the label, the preparer, or a party", () => {
     assert.ok(isOurEngagement({ doc_label: "CFO by Design engagement" }));
-    assert.ok(isOurEngagement({ legal: { parties: [{ name: "GFA, Inc." }] } }));
+    assert.ok(isOurEngagement({ doc_kind: "contract", legal: { parties: [{ name: "GFA, Inc." }] } }));
+    // A statement we prepared for the client is not our engagement.
+    assert.ok(!isOurEngagement({ doc_kind: "financial_statement", doc_label: "2025 profit and loss statement", prepared_by: "CFO by Design" }));
     assert.ok(!isOurEngagement({ doc_label: "Engagement letter", prepared_by: "Acme Capital Brokers" }));
   });
 
@@ -75,6 +77,12 @@ describe("our engagement (GFA dba CFO by Design)", () => {
     );
     assert.equal(r.summary, "Owner reports annual commission income of $150,000. The business sells packaging supplies.");
     assert.equal(r.key_facts.length, 2);
+  });
+
+  it("a statement CFO by Design prepared for the client keeps its fee income", () => {
+    const r = parseReadDocReply(reply({ doc_kind: "financial_statement", doc_label: "2025 profit and loss statement", prepared_by: "CFO by Design", summary: "The business earned $150,000 in consulting fees.", key_facts: [{ fact: "Consulting fees earned: $150,000", quote: "Consulting fees 150,000" }], legal: null }));
+    assert.equal(r.summary, "The business earned $150,000 in consulting fees.");
+    assert.equal(r.key_facts.length, 1);
   });
 
   it("an outside broker's papers are read as usual, fees and all", () => {

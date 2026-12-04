@@ -18,9 +18,14 @@ const FEES = /\bfees?\b|non[- ]?refundable|\bbroker(age)?\s+commissions?\b|\bcom
 const GUARANTEE = /\bguarant(ee|ees|eed|eeing|or|ors|y)\b|personally liable/i;
 const PCT = /\d+(?:\.\d+)?\s?%/;
 
-/** A paper from GFA / CFO by Design: our own engagement, not an outside broker. */
+// An engagement paper: an agreement or a loan application, not a statement we prepared for the client.
+const ENGAGEMENT = /\b(engagement|agreement|contract|loan application|application|broker|terms of service|fee schedule)\b/i;
+
+/** A GFA / CFO by Design engagement paper: our own agreement or loan application, not an outside broker's. */
 export function isOurEngagement(r) {
-  return [r?.doc_label, r?.prepared_by, r?.entity, ...(r?.legal?.parties ?? []).map((x) => x?.name)].some((t) => OURS.test(t || ""));
+  const ours = [r?.doc_label, r?.prepared_by, r?.entity, ...(r?.legal?.parties ?? []).map((x) => x?.name)].some((t) => OURS.test(t || ""));
+  const paper = r?.doc_kind === "contract" || ENGAGEMENT.test(r?.doc_label || "");
+  return ours && paper;
 }
 
 /** Our papers: keep what supports the advisor; drop fee and guarantee terms the model wrote anyway. */
