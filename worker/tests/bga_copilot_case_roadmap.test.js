@@ -2,7 +2,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-import { handleWorkspaceRoadmap, cleanRoadmapBody, buildRoadmapContent, parseRoadmapReply, redact, roadmapGaps, claimFits } from "../src/bga_copilot/case_roadmap.js";
+import { handleWorkspaceRoadmap, cleanRoadmapBody, buildRoadmapContent, parseRoadmapReply, redact, roadmapGaps, claimFits, capFindings, ROADMAP_SYSTEM } from "../src/bga_copilot/case_roadmap.js";
 import { _setCatalogForTests } from "../src/bga_copilot/services_catalog.js";
 import { isAllowlisted } from "../src/portal_pass.js";
 
@@ -211,4 +211,25 @@ describe("case workspace roadmap", () => {
       _setCatalogForTests(null);
     }
   });
+});
+
+it("capFindings keeps a strength and an opportunity when the list runs over", () => {
+  const f = (kind, i) => ({ kind, text: `${kind} ${i}` });
+  const list = [...Array.from({ length: 6 }, (_, i) => f(i % 2 ? "threat" : "weak_spot", i)), f("strength", 7), f("opportunity", 8)];
+  assert.deepEqual(capFindings(list, 20), list);
+  const cut = capFindings(list, 5);
+  assert.equal(cut.length, 5);
+  assert.ok(cut.some((x) => x.kind === "strength"));
+  assert.ok(cut.some((x) => x.kind === "opportunity"));
+  assert.ok(cut.some((x) => x.kind === "weak_spot") && cut.some((x) => x.kind === "threat"));
+  // No strength in the source list: nothing is invented, the cap just holds.
+  assert.equal(capFindings(list.filter((x) => x.kind !== "strength"), 4).filter((x) => x.kind === "strength").length, 0);
+});
+
+it("roadmap asks for depth and balance: 15+ findings, a strength and an opportunity, actions to the goal", () => {
+  assert.match(ROADMAP_SYSTEM, /at least 15 findings/);
+  assert.match(ROADMAP_SYSTEM, /least one "strength"/);
+  assert.match(ROADMAP_SYSTEM, /least one "opportunity"/);
+  assert.match(ROADMAP_SYSTEM, /as many actions as it takes/);
+  assert.doesNotMatch(ROADMAP_SYSTEM, /3 to 7 actions/);
 });

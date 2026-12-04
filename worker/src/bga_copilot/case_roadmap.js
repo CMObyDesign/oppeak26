@@ -17,7 +17,9 @@ import { getServicesCatalog } from "./services_catalog.js";
 export const FINDING_KINDS = ["weak_spot", "threat", "opportunity", "strength"];
 export const VITAL_SIGNS = ["Money", "Customers", "Operations", "People"];
 export const OWNERS = ["Advisor", "Accounting", "Client", "Advisor and client"];
-const MAX_ACTIONS = 7;
+// Paying clients get what it takes to reach their goals (Liz, Dec 4): room for a full plan.
+const MAX_ACTIONS = 25;
+const MAX_FINDINGS = 25;
 
 const str = (v, n) => (typeof v === "string" ? v.trim().slice(0, n) : "");
 const norm = (t) => String(t).toLowerCase().replace(/[^a-z0-9$%.]+/g, " ").replace(/\s+/g, " ").trim();
@@ -108,7 +110,15 @@ Voice:
 - Each path step and action reads like a person wrote it: short, concrete, no jargon, no brackets or tags.
 
 Rules:
-- Start from the owner's goal. Every action must move the business toward it. 3 to 6 findings, 3 to 7 actions.
+- Start from the owner's goal. Every action must move the business toward it.
+- Go deep: this is a paying client's full assessment. Write at least 15 findings when the sources support them
+  (up to 25), across the whole business. Never pad: a finding with no source, or one that repeats another, is
+  left out. Write as many actions as it takes to reach the owner's goals (usually 8 to 20), each one concrete.
+- Balance the findings: what is holding them back (weak_spot, threat) AND what they can build on. Include at
+  least one "strength" (something they already have that works: an asset, a skill, a customer base, a track
+  record) and at least one "opportunity" (something specific they could do or gain next: a market, a contract,
+  a use for an asset, a program, a fix that unlocks financing). Even a file full of problems has these; name
+  them. Each still needs a source. Only if no source supports one, leave it out rather than invent it.
 - Cover the whole business, not only money: Customers (sales, pipeline, repeat business, reviews, how customers
   find them), Operations (capacity, the bottleneck, process, delivery) and People (key people, roles) as well as
   Money. When the sources support it, findings and actions span at least three of the four vital signs, and no
@@ -330,7 +340,25 @@ export function parseRoadmapReply(text, c, catalog) {
     steps: (Array.isArray(cv.steps) ? cv.steps : []).map((s) => forClient(clean(s, 300))).filter(Boolean).slice(0, 6),
     closing: forClient(clean(cv.closing, 300)),
   };
-  return { findings: findings.slice(0, 8), path, actions, client_view, dropped };
+  return { findings: capFindings(findings, MAX_FINDINGS), path, actions, client_view, dropped };
+}
+
+/** Keeps the first n findings, but never cuts the only strength or the only opportunity to make room. */
+export function capFindings(list, n) {
+  if (list.length <= n) return list;
+  const keep = new Set(list.slice(0, n));
+  for (const kind of ["opportunity", "strength"]) {
+    if ([...keep].some((f) => f.kind === kind)) continue;
+    const add = list.find((f) => f.kind === kind);
+    if (!add) continue;
+    // Drop the last kept finding of a kind that has others to spare.
+    const kept = list.filter((f) => keep.has(f));
+    const out = [...kept].reverse().find((f) => f.kind !== "opportunity" && f.kind !== "strength" && kept.filter((x) => x.kind === f.kind).length > 1) ?? [...kept].reverse().find((f) => f.kind !== "opportunity" && f.kind !== "strength");
+    if (!out) continue;
+    keep.delete(out);
+    keep.add(add);
+  }
+  return list.filter((f) => keep.has(f));
 }
 
 /** What a usable roadmap must have; an empty list means it's complete. */
@@ -362,7 +390,7 @@ export async function handleWorkspaceRoadmap(request, env, { checkPassword, fetc
   const out = await callClaudeStreamed({
     env,
     fetchImpl,
-    body: { model: env.CLAUDE_MODEL || "claude-sonnet-4-6", max_tokens: 8000, system: ROADMAP_SYSTEM, messages: [{ role: "user", content: buildRoadmapContent(c, catalog) }] },
+    body: { model: env.CLAUDE_MODEL || "claude-sonnet-4-6", max_tokens: 24000, system: ROADMAP_SYSTEM, messages: [{ role: "user", content: buildRoadmapContent(c, catalog) }] },
   });
   if (!out.ok) return json({ success: false, error: out.error }, 502);
   if (out.stop_reason === "max_tokens") return json({ success: false, error: "The roadmap ran long and was cut off. Try again." }, 502);
