@@ -48,8 +48,8 @@ describe("our engagement (GFA dba CFO by Design)", () => {
     assert.match(r.summary, /\$250,000/);
     assert.match(r.summary, /\$3,000,000/); // the owner's own claim stays, to compare with the returns
     assert.deepEqual(r.key_facts.map((f) => f.fact), ["Loan amount requested: $250,000 for working capital", "Company annual revenue stated by owner: $3,000,000"]);
-    assert.deepEqual(r.legal.obligations, ["Client provides bank statements on request"]);
-    assert.deepEqual(r.legal.concerns, ["Revenue stated does not match the tax returns"]);
+    assert.deepEqual(r.legal.obligations.map((x) => x.text), ["Client provides bank statements on request"]);
+    assert.deepEqual(r.legal.concerns.map((x) => x.text), ["Revenue stated does not match the tax returns"]);
   });
 
   it("on our papers a guarantee line goes even when it doesn't name us; the owner's percentages stay", () => {
@@ -89,7 +89,7 @@ describe("our engagement (GFA dba CFO by Design)", () => {
     const outside = reply({ doc_label: "Broker agreement (Acme Capital)", prepared_by: "Acme Capital", legal: { parties: [{ name: "Acme Capital", role: "broker" }], obligations: ["Client owes Acme a 6% success fee"], concerns: ["Success fee is high"], signed_by: [], ownership: [], liens: [], dates: [] } });
     const r = parseReadDocReply(outside.replaceAll("Genesis Financial Associates", "Acme Capital"));
     assert.ok(r.key_facts.some((f) => /success fee/i.test(f.fact)));
-    assert.deepEqual(r.legal.concerns, ["Success fee is high"]);
+    assert.deepEqual(r.legal.concerns.map((x) => x.text), ["Success fee is high"]);
   });
 
   it("every Solomon prompt that reads or writes about a case carries the rule", () => {

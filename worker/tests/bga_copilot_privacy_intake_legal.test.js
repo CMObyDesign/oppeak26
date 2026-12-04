@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { redactText, redactDeep } from "../src/bga_copilot/redact.js";
 import { cleanDocuments, documentBlocks, parseDraftIntakeReply } from "../src/bga_copilot/draft_intake.js";
-import { parseReadDocReply, parseLegal, cleanBuildBaseBody, buildBaseContent, parseBuildBaseReply, READ_DOC_SYSTEM, INTAKE_SOURCE } from "../src/bga_copilot/case_workspace.js";
+import { parseReadDocReply, parseLegal, legalLines, cleanBuildBaseBody, buildBaseContent, parseBuildBaseReply, READ_DOC_SYSTEM, INTAKE_SOURCE } from "../src/bga_copilot/case_workspace.js";
 
 describe("redact", () => {
   it("removes SSNs, dates of birth and long account numbers", () => {
@@ -56,10 +56,21 @@ describe("read-doc", () => {
   });
   it("keeps the legal read, trimmed and cleaned", () => {
     const r = parseReadDocReply(reply({ legal: { parties: [{ name: "COBOD", role: "seller" }, { name: "" }], ownership: [{ owner: "B Trotter", share: "100%", of: "Pivot Solar LLC" }], signed_by: ["B Trotter, owner, 2025-02-01"], obligations: [], liens: ["free and clear"], dates: [{ what: "signed", date: "2025-02-01" }, { what: "x" }], concerns: ["Guarantor SSN 123-45-6789 written on page 2"] } }));
-    assert.deepEqual(r.legal.parties, [{ name: "COBOD", role: "seller" }]);
-    assert.deepEqual(r.legal.ownership, [{ owner: "B Trotter", share: "100%", of: "Pivot Solar LLC" }]);
-    assert.deepEqual(r.legal.dates, [{ what: "signed", date: "2025-02-01" }]);
-    assert.equal(r.legal.concerns[0], "Guarantor SSN [SSN removed] written on page 2");
+    // An older reading (plain strings, no pages) still reads: page null, concern severity medium.
+    assert.deepEqual(r.legal.parties, [{ name: "COBOD", role: "seller", page: null }]);
+    assert.deepEqual(r.legal.ownership, [{ owner: "B Trotter", share: "100%", of: "Pivot Solar LLC", page: null }]);
+    assert.deepEqual(r.legal.dates, [{ what: "signed", date: "2025-02-01", page: null }]);
+    assert.deepEqual(r.legal.signed_by, [{ text: "B Trotter, owner, 2025-02-01", page: null }]);
+    assert.deepEqual(r.legal.concerns[0], { text: "Guarantor SSN [SSN removed] written on page 2", page: null, severity: "medium" });
+  });
+  it("the new shape keeps each line's page, each concern's severity, and the documents it refers to", () => {
+    const r = parseReadDocReply(reply({ legal: { parties: [{ name: "Hartwell Machine Tools", role: "seller", page: 1 }], liens: [{ text: "Free and clear of liens", page: 3 }], concerns: [{ text: "Unclear who holds title", severity: "high", page: 1 }, { text: "Signed four days apart", severity: "loud", page: 0 }], references: [{ what: "Master agreement", page: 3 }, "Exhibit A", { what: "" }] } }));
+    assert.deepEqual(r.legal.parties, [{ name: "Hartwell Machine Tools", role: "seller", page: 1 }]);
+    assert.deepEqual(r.legal.liens, [{ text: "Free and clear of liens", page: 3 }]);
+    assert.deepEqual(r.legal.concerns, [{ text: "Unclear who holds title", page: 1, severity: "high" }, { text: "Signed four days apart", page: null, severity: "medium" }]);
+    assert.deepEqual(r.legal.references, [{ what: "Master agreement", page: 3 }, { what: "Exhibit A", page: null }]);
+    assert.ok(legalLines(r.legal).includes("- Legal concern (high): Unclear who holds title"));
+    assert.ok(legalLines(r.legal).includes("- Refers to: Master agreement; Exhibit A"));
   });
   it("an empty legal block is null", () => {
     assert.equal(parseLegal({ parties: [], liens: [] }), null);

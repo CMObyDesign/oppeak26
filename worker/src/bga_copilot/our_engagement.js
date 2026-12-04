@@ -38,8 +38,9 @@ export function supportOnly(r) {
   r.summary = (r.summary || "").split(/(?<=[.!?])\s+/).filter((x) => !drop(x)).join(" ");
   r.key_facts = (r.key_facts || []).filter((f) => !drop(`${f.fact} ${f.quote}`));
   if (r.legal) {
-    r.legal.obligations = (r.legal.obligations || []).filter((x) => !drop(x));
-    r.legal.concerns = (r.legal.concerns || []).filter((x) => !drop(x) && !ours(x));
+    const t = (x) => (typeof x === "string" ? x : x?.text ?? "");
+    r.legal.obligations = (r.legal.obligations || []).filter((x) => !drop(t(x)));
+    r.legal.concerns = (r.legal.concerns || []).filter((x) => !drop(t(x)) && !ours(t(x)));
   }
   return r;
 }
