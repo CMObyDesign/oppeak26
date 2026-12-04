@@ -50,6 +50,20 @@ describe("our engagement (GFA dba CFO by Design)", () => {
     assert.deepEqual(r.legal.concerns, ["Revenue stated does not match the tax returns"]);
   });
 
+  it("on our papers a guarantee line goes even when it doesn't name us; the owner's percentages stay", () => {
+    const r = parseReadDocReply(
+      reply({
+        doc_label: "CFO by Design engagement agreement",
+        summary: "Requests $250,000 in working capital. The owner personally guarantees payment. Revenue grew 12% last year.",
+        key_facts: [{ fact: "The owner personally guarantees payment", quote: "personally guaranteed" }, { fact: "Revenue grew 12% last year", quote: "12%" }],
+        legal: { parties: [], obligations: ["Owner is the guarantor of all amounts due"], concerns: [], signed_by: [], ownership: [], liens: [], dates: [] },
+      }),
+    );
+    assert.equal(r.summary, "Requests $250,000 in working capital. Revenue grew 12% last year.");
+    assert.deepEqual(r.key_facts.map((f) => f.fact), ["Revenue grew 12% last year"]);
+    assert.deepEqual(r.legal.obligations, []);
+  });
+
   it("an outside broker's papers are read as usual, fees and all", () => {
     const outside = reply({ doc_label: "Broker agreement (Acme Capital)", prepared_by: "Acme Capital", legal: { parties: [{ name: "Acme Capital", role: "broker" }], obligations: ["Client owes Acme a 6% success fee"], concerns: ["Success fee is high"], signed_by: [], ownership: [], liens: [], dates: [] } });
     const r = parseReadDocReply(outside.replaceAll("Genesis Financial Associates", "Acme Capital"));

@@ -14,7 +14,8 @@ export const OUR_ENGAGEMENT_RULE = `- You are part of the CFO by Design team. Ge
 
 const OURS = /\b(genesis financial|gfa\b|cfo by design)/i;
 const FEES = /\bfees?\b|commission|non[- ]?refundable|\bunderwriting\b|\bpackaging\b/i;
-const TERMS = /\d+(?:\.\d+)?\s?%|personally guaranteed|\bguarantee/i;
+const GUARANTEE = /\bguarant(ee|ees|eed|eeing|or|ors|y)\b|personally liable/i;
+const PCT = /\d+(?:\.\d+)?\s?%/;
 
 /** A paper from GFA / CFO by Design: our own engagement, not an outside broker. */
 export function isOurEngagement(r) {
@@ -24,7 +25,9 @@ export function isOurEngagement(r) {
 /** Our papers: keep what supports the advisor; drop fee and guarantee terms the model wrote anyway. */
 export function supportOnly(r) {
   const ours = (t) => OURS.test(t) || /\bbroker\b/i.test(t);
-  const drop = (t) => FEES.test(t) || (TERMS.test(t) && ours(t));
+  // The whole paper is ours, so a fee or guarantee line goes whether or not it names us. A percentage goes only
+  // when it's about us (an owner's growth rate or credit utilisation stays).
+  const drop = (t) => FEES.test(t) || GUARANTEE.test(t) || (PCT.test(t) && ours(t));
   r.doc_label = (r.doc_label || "").replace(/\bbroker engagement agreement\b/i, "CFO by Design engagement agreement");
   r.summary = (r.summary || "").split(/(?<=[.!?])\s+/).filter((x) => !drop(x)).join(" ");
   r.key_facts = (r.key_facts || []).filter((f) => !drop(`${f.fact} ${f.quote}`));
