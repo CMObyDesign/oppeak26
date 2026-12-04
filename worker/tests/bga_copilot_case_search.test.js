@@ -89,7 +89,7 @@ function routedResponder({ catalog, search }) {
   };
 }
 
-function makeContact({ id, firstName = "", lastName = "", email = "", companyName = "", tags = ["swot_paid_297"], customFields = [], dateUpdated = "2026-10-14T00:00:00.000Z" } = {}) {
+function makeContact({ id, firstName = "", lastName = "", email = "", companyName = "", tags = ["swot_paid_297"], customFields = [], dateUpdated = "2026-10-14T00:00:00.000Z", assignedTo } = {}) {
   return {
     id,
     firstName,
@@ -100,6 +100,7 @@ function makeContact({ id, firstName = "", lastName = "", email = "", companyNam
     customFields,
     dateUpdated,
     dateAdded: dateUpdated,
+    ...(assignedTo ? { assignedTo } : {}),
   };
 }
 
@@ -194,7 +195,7 @@ describe("POST /asksolomon/case/search — tag filter is enforced", () => {
 describe("POST /asksolomon/case/search — staff-started BGAs", () => {
   it("searches both BGA tags and merges them, newest first, without duplicates", async () => {
     const funnel = makeContact({ id: "f", firstName: "Funnel", tags: ["swot_paid_297"], dateUpdated: "2026-11-01T00:00:00.000Z" });
-    const staff = makeContact({ id: "s", firstName: "Staff", tags: ["bga_staff_case"], dateUpdated: "2026-11-20T00:00:00.000Z" });
+    const staff = makeContact({ id: "s", firstName: "Staff", tags: ["bga_staff_case"], dateUpdated: "2026-11-20T00:00:00.000Z", assignedTo: "u-colton" });
     const both = makeContact({ id: "b", firstName: "Both", tags: ["swot_paid_297", "bga_staff_case"], dateUpdated: "2026-11-10T00:00:00.000Z" });
     const { calls, restore } = stubFetch(routedResponder({
       search: (url, init) => {
@@ -207,6 +208,8 @@ describe("POST /asksolomon/case/search — staff-started BGAs", () => {
       assert.equal(res.status, 200);
       const data = await res.json();
       assert.deepEqual(data.contacts.map((c) => c.contactId), ["s", "b", "f"]);
+      // Who each contact is assigned to, for the portal board's "Mine" (null when unassigned).
+      assert.deepEqual(data.contacts.map((c) => c.assignedTo), ["u-colton", null, null]);
       const tags = calls.filter((c) => c.url.includes("/contacts/search")).map((c) => JSON.parse(c.body).filters[0].value).sort();
       assert.deepEqual(tags, ["bga_staff_case", "swot_paid_297"]);
     } finally { restore(); }

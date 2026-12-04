@@ -145,6 +145,7 @@ function toCard(contact, idMap) {
     company: contact.companyName || contact.businessName || "",
     email: contact.email || "",
     tags: Array.isArray(contact.tags) ? contact.tags : [],
+    assignedTo: contact.assignedTo || null, // the HighLevel user the contact is assigned to (the portal board's "Mine")
     status,
     badges,
     // dateUpdated is the most recent write (field update or tag flip) —

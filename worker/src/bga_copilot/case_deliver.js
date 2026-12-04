@@ -45,9 +45,9 @@ export function cleanRoadmap(r) {
   const o = r && typeof r === "object" ? r : {};
   const cv = o.client_view && typeof o.client_view === "object" ? o.client_view : {};
   return {
-    findings: list(o.findings, 10).map((f) => ({ kind: str(f?.kind, 20), vital_sign: str(f?.vital_sign, 20), text: str(f?.text, 300), evidence: str(f?.evidence, 300), source: str(f?.source, 300), unconfirmed: f?.unconfirmed === true })).filter((f) => f.text),
+    findings: list(o.findings, 25).map((f) => ({ kind: str(f?.kind, 20), vital_sign: str(f?.vital_sign, 20), text: str(f?.text, 500), evidence: str(f?.evidence, 300), source: str(f?.source, 300), unconfirmed: f?.unconfirmed === true })).filter((f) => f.text),
     path: list(o.path, 6).map((p) => ({ when: str(p?.when, 40), what: str(p?.what, 300) })).filter((p) => p.what),
-    actions: list(o.actions, 8).map((a) => ({ id: str(a?.id, 6), what: str(a?.what, 300), owner: str(a?.owner, 40), due: str(a?.due, 20), number: str(a?.number, 160), start: str(a?.start, 160), target: str(a?.target, 160) })).filter((a) => a.id && a.what),
+    actions: list(o.actions, 25).map((a) => ({ id: str(a?.id, 6), what: str(a?.what, 300), owner: str(a?.owner, 40), due: str(a?.due, 20), number: str(a?.number, 160), start: str(a?.start, 160), target: str(a?.target, 160) })).filter((a) => a.id && a.what),
     client_view: { title: str(cv.title, 200), intro: str(cv.intro, 1000), steps: list(cv.steps, 8).map((x) => str(x, 400)).filter(Boolean), closing: str(cv.closing, 400) },
   };
 }

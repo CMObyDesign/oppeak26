@@ -2,7 +2,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-import { handleWorkspaceRoadmap, cleanRoadmapBody, buildRoadmapContent, parseRoadmapReply, redact, roadmapGaps, claimFits } from "../src/bga_copilot/case_roadmap.js";
+import { handleWorkspaceRoadmap, cleanRoadmapBody, buildRoadmapContent, parseRoadmapReply, redact, roadmapGaps, claimFits, capFindings, ROADMAP_SYSTEM } from "../src/bga_copilot/case_roadmap.js";
 import { _setCatalogForTests } from "../src/bga_copilot/services_catalog.js";
 import { isAllowlisted } from "../src/portal_pass.js";
 
@@ -211,4 +211,43 @@ describe("case workspace roadmap", () => {
       _setCatalogForTests(null);
     }
   });
+});
+
+it("capFindings keeps a strength and an opportunity when the list runs over", () => {
+  const f = (kind, i) => ({ kind, text: `${kind} ${i}` });
+  const list = [...Array.from({ length: 6 }, (_, i) => f(i % 2 ? "threat" : "weak_spot", i)), f("strength", 7), f("opportunity", 8)];
+  assert.deepEqual(capFindings(list, 20), list);
+  const cut = capFindings(list, 5);
+  assert.equal(cut.length, 5);
+  assert.ok(cut.some((x) => x.kind === "strength"));
+  assert.ok(cut.some((x) => x.kind === "opportunity"));
+  assert.ok(cut.some((x) => x.kind === "weak_spot") && cut.some((x) => x.kind === "threat"));
+  // No strength in the source list: nothing is invented, the cap just holds.
+  assert.equal(capFindings(list.filter((x) => x.kind !== "strength"), 4).filter((x) => x.kind === "strength").length, 0);
+});
+
+it("roadmap asks for depth and balance: 15+ findings, a strength and an opportunity, actions to the goal", () => {
+  assert.match(ROADMAP_SYSTEM, /at least 15 findings/);
+  assert.match(ROADMAP_SYSTEM, /least one "strength"/);
+  assert.match(ROADMAP_SYSTEM, /least one "opportunity"/);
+  assert.match(ROADMAP_SYSTEM, /as many actions as it takes/);
+  assert.doesNotMatch(ROADMAP_SYSTEM, /3 to 7 actions/);
+});
+
+it("a long finding is kept whole up to 500 characters, not cut mid-word at 300", () => {
+  const c = cleanRoadmapBody(BODY);
+  const long = `${REPLY.findings[0].text} ${"and the lender will ask about it ".repeat(9)}`.slice(0, 450);
+  const out = parseRoadmapReply(JSON.stringify({ ...REPLY, findings: [{ ...REPLY.findings[0], text: long }, ...REPLY.findings.slice(1)] }), c, CATALOG);
+  assert.equal(out.findings[0].text.length, long.trim().length);
+});
+
+it("a figure after the first 300 characters of a finding is still checked against its source", () => {
+  const c = cleanRoadmapBody(BODY);
+  const f0 = { ...REPLY.findings[1], quote: "", unconfirmed: false }; // a team-note finding with no figures
+  const pad = " and the owner says customers come back every season";
+  const text = `${f0.text}${pad.repeat(8)}`.slice(0, 380) + " Revenue is $9M.";
+  const out = parseRoadmapReply(JSON.stringify({ ...REPLY, findings: [{ ...f0, text }] }), c, CATALOG);
+  const got = out.findings.find((f) => f.text.endsWith("Revenue is $9M."));
+  assert.ok(got, "kept");
+  assert.equal(got.unconfirmed, true);
 });
