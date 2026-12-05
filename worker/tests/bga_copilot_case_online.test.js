@@ -249,6 +249,10 @@ describe("the business online: evidence rules", () => {
     assert.equal(gradeOf(pg("https://www.ksrevenue.gov/x"), "opened"), "official");
     assert.equal(gradeOf(pg("https://search.sunbiz.org/x"), "opened"), "official");
     assert.equal(gradeOf(pg("https://notsunbiz.org/x"), "opened"), "opened");
+    // A government namespace can be the whole host name.
+    assert.equal(gradeOf(pg("https://co.johnson.ks.us/parcel/1"), "opened"), "official");
+    assert.equal(gradeOf(pg("https://www.state.nj.us/x"), "opened"), "official");
+    assert.equal(gradeOf(pg("https://notstate.nj.us/x"), "opened"), "opened");
   });
 
   it("a page seen only in search results is graded a listing", () => {
@@ -281,6 +285,15 @@ describe("the business online: evidence rules", () => {
       { kind: "reviews", url: "https://ecohome.test/pivot", match: "unsure", facts: [{ fact: "5.0 from 4 reviews.", quote: "5.0 (4 reviews)" }] },
     ], takeaways: [{ point: "Strong reviews.", impact: "strength", for: "marketing", url: "https://ecohome.test/pivot" }] }), seenPages([...GOOGLE, ...dup]));
     assert.deepEqual(unsure.takeaways.map((t) => t.impact), ["question"]);
+    // A page whose repeats landed on two different pages stays itself: its takeaway keeps its own source.
+    const third = fetched("f3", "https://yelp.test/pivot", "Pivot Solar. Missed two appointments. 5.0 (4 reviews).");
+    const split = fetched("f2", "https://bbb.test/pivot", "Missed two appointments.");
+    const spread = parseOnlineReply(reply({ readings: [
+      { kind: "google", url: "https://www.google.com/maps/place/Pivot+Solar", match: "sure", facts: [{ fact: "5.0 from 4 reviews.", quote: "5.0 (4 reviews)" }] },
+      { kind: "reviews", url: "https://bbb.test/pivot", match: "sure", facts: [{ fact: "Missed appointments.", quote: "Missed two appointments." }] },
+      { kind: "reviews", url: "https://yelp.test/pivot", match: "sure", facts: [{ fact: "Missed appointments.", quote: "Missed two appointments." }, { fact: "5.0 from 4 reviews.", quote: "5.0 (4 reviews)" }] },
+    ], takeaways: [{ point: "Reviews mention missed appointments.", impact: "risk", for: "operations", url: "https://yelp.test/pivot" }] }), seenPages([...GOOGLE, ...split, ...third]));
+    assert.deepEqual(spread.takeaways.map((t) => t.url), ["https://yelp.test/pivot"]);
   });
 
   it("a repeated fact stays with the strongest page, not the first one listed", () => {

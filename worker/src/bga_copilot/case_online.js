@@ -24,7 +24,7 @@ const TAKEAWAY_IMPACT = ["strength", "risk", "opportunity", "question"];
 export const GRADES = ["official", "opened", "mirror", "listing"];
 // Government and state registry hosts: the only pages graded as an official record.
 // .us alone is open to anyone, so only the state and local government namespaces under it count.
-const OFFICIAL_HOST = /(\.gov|\.(state|co|county|ci|city|town|vil|twp)(\.[a-z0-9-]+)?\.[a-z]{2}\.us|(^|\.)sunbiz\.org|(^|\.)myfloridalicense\.com)$/i;
+const OFFICIAL_HOST = /((^|\.)gov|(^|\.)(state|co|county|ci|city|town|vil|twp)(\.[a-z0-9-]+)?\.[a-z]{2}\.us|(^|\.)sunbiz\.org|(^|\.)myfloridalicense\.com)$/i;
 // Which area a page can fill, by its host: a Facebook page never fills the Google profile box.
 const SOCIAL_HOST = /(^|\.)(facebook|instagram|linkedin|tiktok|youtube|x|twitter|threads|pinterest)\.(com|net)$/i;
 const GOOGLE_HOST = /(^|\.)(google\.[a-z.]+|g\.page|goo\.gl|business\.site)$/i;
@@ -322,19 +322,29 @@ export function parseOnlineReply(text, pages) {
   const movedTo = new Map(); // a page whose facts all went to another page → that page (its takeaways follow)
   const rank = (g) => GRADES.indexOf(g);
   for (const d of [...drafts].sort((a, b) => rank(a.grade) - rank(b.grade))) {
-    const had = d.facts.length;
-    let to = "";
-    d.facts = d.facts.filter((f) => {
+    const before = d.facts;
+    const dests = new Set();
+    const keys = [];
+    const left = before.filter((f) => {
       const q = REVIEW_KINDS.has(d.kind) ? `review|${squash(f.quote)}` : `${squash(f.quote)}|${squash(f.fact)}`;
+      keys.push(q);
       if (seenQuotes.has(q)) {
-        to ||= seenQuotes.get(q);
+        dests.add(seenQuotes.get(q));
         return false;
       }
-      seenQuotes.set(q, d.page.url);
       return true;
     });
+    // A page whose facts all went to one other page folds into it, takeaways and all. If they went to several
+    // pages, no single page carries its whole story: it stays as it is, so its takeaways keep their own source.
+    if (before.length && !left.length && dests.size > 1) {
+      for (const q of keys) if (!seenQuotes.has(q)) seenQuotes.set(q, d.page.url);
+      continue;
+    }
+    for (const q of keys) if (!seenQuotes.has(q)) seenQuotes.set(q, d.page.url);
+    d.facts = left;
+    const to = [...dests][0];
     // The original page's own limits travel with its takeaways (an unsure match stays a question).
-    if (had && !d.facts.length && to) movedTo.set(normUrl(d.page.url), { to, from: { grade: d.grade, match: ["sure", "likely", "unsure"].includes(d.r?.match) ? d.r.match : "unsure", kind: d.kind } });
+    if (before.length && !left.length && to) movedTo.set(normUrl(d.page.url), { to, from: { grade: d.grade, match: ["sure", "likely", "unsure"].includes(d.r?.match) ? d.r.match : "unsure", kind: d.kind } });
   }
   const readings = [];
   for (const { r, page, kind, keep, grade, facts } of drafts) {
