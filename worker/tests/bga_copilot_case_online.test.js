@@ -272,6 +272,7 @@ describe("the business online: evidence rules", () => {
       { kind: "reviews", url: "https://ecohome.test/pivot", facts: [{ fact: "5.0 from 4 reviews.", quote: "5.0 (4 reviews)" }] },
     ] }), seenPages([...GOOGLE, ...dup]));
     assert.equal(out.readings.length, 1);
+    assert.ok(!out.not_found.includes("reviews")); // found, then counted once: not "not found"
   });
 
   it("a repeated fact stays with the strongest page, not the first one listed", () => {

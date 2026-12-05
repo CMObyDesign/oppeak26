@@ -316,6 +316,8 @@ export function parseOnlineReply(text, pages) {
   // One fact, one box. Reviews repeat word for word across sites: those count once by their words. Elsewhere
   // short words like "Status: ACTIVE" can belong to different records, so the fact itself is part of the key.
   // The strongest page keeps a repeated fact (an official record over a directory listing), whatever the order.
+  // Areas with a checked fact count as found before repeats are removed: a repeat isn't an absence.
+  const found = new Set(drafts.filter((d) => d.facts.length).map((d) => d.kind));
   const seenQuotes = new Set();
   const rank = (g) => GRADES.indexOf(g);
   for (const d of [...drafts].sort((a, b) => rank(a.grade) - rank(b.grade))) {
@@ -340,7 +342,7 @@ export function parseOnlineReply(text, pages) {
     });
   }
   // What came back empty is "not found", whatever the model said: every kind we look for that has no reading.
-  const got = new Set(readings.map((r) => r.kind));
+  const got = new Set([...readings.map((r) => r.kind), ...found]);
   const not_found = LOOKED_FOR.filter((k) => !got.has(k));
   // What was checked before saying "not found": the model's note for each kind still empty.
   const not_found_checked = {};
