@@ -17,6 +17,7 @@
 //     against the catalog — a hand-edited unknown id is rejected,
 //     not silently stored.
 
+import { skillsFor } from "./skills.js";
 import { isBgaCase, NOT_A_BGA_CASE } from "./bga_case.js";
 import {
   fetchGhlContact,
@@ -80,7 +81,7 @@ ${CALL_DECISIONS_SECTIONS.map((s) => `   - ${s}`).join("\n")}
 6. Do NOT output provenance tags in this record. Provenance applies to the roadmap draft and prep brief; the decisions log is the raw record of what the call produced.
 
 7. Output ONLY the JSON object. If you cannot parse something, drop it rather than guessing.
-`;
+${skillsFor("call_notes")}`;
 }
 
 export function buildCallDecisionsUserPrompt({ notes, catalogServiceIds } = {}) {
