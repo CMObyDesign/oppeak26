@@ -8,7 +8,7 @@ metadata:
   updated: 2026-06-22
 ---
 
-> **STATUS: WIRED AT DIAGNOSE DEPTH FOR THE $47 FULL DIAGNOSTIC.** The `## Diagnose` section below is the live contract Solomon applies at that tier; the rest of the file is the full strategist contract (Phase-2 target depth, not yet wired at $297 or BGA).
+> **STATUS: WIRED INTO SOLOMON.** The `## Diagnose` section below is the live contract Solomon applies at $47 Full Diagnostic depth (`worker/src/paid47_skills.js`). The full file body (minus frontmatter and this banner) is bundled into `worker/src/bga_copilot/skills_bundle.js` for the Business Growth Analysis.
 >
 > See [/skills/README.md](../README.md) for the tier access matrix.
 
