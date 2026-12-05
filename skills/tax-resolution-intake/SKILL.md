@@ -8,10 +8,9 @@ metadata:
   updated: 2026-06-22
 ---
 
-> **STATUS: DESIGNED / DOCUMENTED / NOT WIRED INTO RUNTIME**
+> **STATUS: WIRED AT DIAGNOSE DEPTH FOR THE $47 FULL DIAGNOSTIC.** The `## Diagnose` section below is the live contract Solomon applies at that tier; the rest of the file is the full strategist contract (Phase-2 target depth, not yet wired at $297 or BGA).
 >
-> Editing this file does not change production Solomon behavior.
-> See [/skills/README.md](../README.md) for intended future tier policy.
+> See [/skills/README.md](../README.md) for the tier access matrix.
 
 # Tax Resolution Intake
 
@@ -115,6 +114,18 @@ Structured document the receiving tax professional gets so they don't re-do inta
 - Use letter codes verbatim (CP504, LT11) — they map to specific deadlines
 - Confidence tagging: 🟢 from client-provided notices / 🟡 inferred from amounts / 🔴 client estimate pending IRS transcript
 - ALWAYS append: "This is intake and triage, not tax representation. Engage a licensed EA or tax attorney for resolution work."
+
+## Diagnose (what Solomon applies at $47 depth)
+
+Applies on path: `rehab`.
+
+- Payroll tax (941) unpaid for two or more quarters triggers Trust Fund Recovery Penalty (TFRP) personal liability exposure. Name the exposure in plain words: owners and officers can be personally assessed. Refer to licensed counsel.
+- LT11 or CP90 received = 30-day CDP (Collection Due Process) hearing window. This is time-critical. Reflect urgency in gap priority and in nextStepHeadline framing.
+- NFTL (federal tax lien) filed blocks most refinances. Surface it as a constraint on any growth or financing move elsewhere in the diagnosis.
+- Active bank levy or AR levy is a cash-extinction event. Priority 1 regardless of other findings.
+- Unfiled returns more than two years back is a sequencing constraint. Nothing resolves (not IA, not OIC) until filed.
+- ALWAYS refer resolution work to a licensed EA, CPA, or tax attorney. The $47 diagnosis captures the facts, flags the severity, and names the professional handoff. It does NOT advise on filing position, OIC math, IA negotiation terms, or audit defense.
+- Letter codes (CP504, LT11, CP90, CP503) are specific. Use them verbatim when the intake supplies them; they map to specific deadlines.
 
 ## Related Skills
 

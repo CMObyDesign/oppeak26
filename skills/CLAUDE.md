@@ -1,40 +1,48 @@
 # CFO ByDesign Skills
 
-> **Status: DESIGNED / DOCUMENTED / NOT YET WIRED INTO RUNTIME.**
+> **Status: FIVE SKILLS WIRED AT DIAGNOSE DEPTH FOR THE $47 FULL DIAGNOSTIC.**
 >
-> The phrase *"Skills the Solomon SWOT Engine loads"* below describes
-> the **intended** Phase-2 architecture — not the current state.
-> Nothing in `worker/src/` imports or references `skills/*`. The
-> Solomon prompt built by `worker/src/index.js:buildPrompt()` does not
-> read these files; the "When to load which skill by SWOT path" and
-> "Skill graph" sections below do not fire automatically in production.
+> `worker/src/index.js` imports `worker/src/generated/skill_bundle.js`
+> and splices the five wired skills' `## Diagnose` sections into
+> `TIER_GUIDE.paid_47`. The bundle is produced by
+> `scripts/build-skill-bundle.mjs` from each `skills/<id>/SKILL.md`, and
+> the `paid_47_skill_bundle_sync.test.js` test fails if the committed
+> bundle drifts from source.
 >
-> Each file here is a **workflow specification** the strategist (or a
-> future automated loader) is expected to follow — not a function that
-> runs on its own today.
+> Wired at diagnose depth for $47 (edits to the `## Diagnose` section of
+> these files DO change production behavior after the generator runs):
+> `cash-flow-forecaster`, `debt-restructure-analyzer`,
+> `tax-resolution-intake`, `industry-benchmarker`,
+> `financial-statement-analyzer` (docs-only).
 >
-> The equivalent live tooling is in `worker/src/bga_copilot/*` (every
-> module has its own test file): document extraction, verified-
-> financial writes, roadmap generation, service matching, prep brief,
-> challenge, call-decisions extraction, pre-send QA, and
-> approve-and-send. Those ARE wired into the Worker.
+> Not wired: `meeting-notes-extractor`, `proposal-drafter`,
+> `review-response-reputation`, `taste-skill`.
+>
+> The rest of each wired SKILL.md (persona, workflow, full triggers,
+> artifacts) is Phase-2 target depth, not yet wired at $297 or BGA.
+>
+> The equivalent BGA live tooling is in `worker/src/bga_copilot/*`:
+> document extraction, verified-financial writes, roadmap generation,
+> service matching, prep brief, challenge, call-decisions extraction,
+> pre-send QA, and approve-and-send.
 
 ---
 
-Skills the Solomon SWOT Engine [will load, once Phase 2 wires them in] to produce CFO-grade outputs. Each skill is a workflow contract: when to load, what to ask for, how to act, what to return.
+Skills the Solomon SWOT Engine loads (at $47) or will load (at $297 / BGA) to produce CFO-grade outputs. Each skill is a workflow contract: when to load, what to ask for, how to act, what to return.
 
-## When to load which skill by SWOT path
+## When to load which skill by path
 
-| Path | Default skills loaded |
+Customer-facing paths are `rehab`, `needs-attention`, `growth` (Liz's Dec-4 decision folded the former `urgent` into `needs-attention`; `strong` is covered under `growth`).
+
+| Path | Skills loaded at $47 (diagnose depth) |
 |---|---|
-| `rehab` | debt-restructure-analyzer, tax-resolution-intake, cash-flow-forecaster, financial-statement-analyzer |
-| `urgent` | cash-flow-forecaster, debt-restructure-analyzer, financial-statement-analyzer |
-| `growth` | cash-flow-forecaster, industry-benchmarker, proposal-drafter, financial-statement-analyzer |
-| `strong` | industry-benchmarker, financial-statement-analyzer, proposal-drafter |
+| `rehab` | debt-restructure-analyzer, tax-resolution-intake, cash-flow-forecaster, financial-statement-analyzer¹ |
+| `needs-attention` | cash-flow-forecaster, debt-restructure-analyzer, financial-statement-analyzer¹ |
+| `growth` | cash-flow-forecaster, industry-benchmarker, financial-statement-analyzer¹ |
 
-**Universal triggers** — load when their conditions fire regardless of path:
-- `meeting-notes-extractor` — any time a call transcript is processed
-- `financial-statement-analyzer` — any time raw financials enter the system
+¹ `financial-statement-analyzer` applies on every path but ONLY when the intake supplied uploaded documents. Otherwise it is skipped (not pretended).
+
+At $47, `proposal-drafter` and `meeting-notes-extractor` are NEVER loaded. They are strategist / BGA capabilities.
 
 ## Skill index
 
@@ -98,18 +106,17 @@ These come AFTER the SKILL.md contracts are stable and the Solomon console is li
 
 ## Related (outside this folder)
 
-> **Note:** Every "load" / "determines which skills auto-load" / "runs
-> alongside" claim in this section describes Phase-2 intent, not what
-> runs today. The current Worker does not import or reference any file
-> under `skills/*`.
-
-- Worker: `worker/src/index.js` — Solomon backend. [Phase 2 plan: load
-  relevant skills based on SWOT path.] Current state: `buildPrompt()`
-  does not read anything from this folder.
-- Prompts: `prompts/*.md` — reference-only drafts, not wired into the
-  Worker (see `prompts/README.md`). Production tier prompts are built
-  inline in `worker/src/index.js` via `ASSESSMENT_RUBRIC`, `TIER_GUIDE`,
-  and `buildPrompt()`.
+- Worker: `worker/src/index.js` — Solomon backend. Imports the five
+  wired skills' diagnose sections via
+  `worker/src/generated/skill_bundle.js` and splices them into
+  `TIER_GUIDE.paid_47`. $297 and BGA tier wiring is Phase-2 target
+  depth, not yet live.
+- Generator: `scripts/build-skill-bundle.mjs` — reads each wired
+  SKILL.md's `## Diagnose` section and emits the bundle. Rerun it
+  after any edit to a wired skill's `## Diagnose` section.
+- Prompts: `prompts/*.md` — per-tier reference specs. Production tier
+  prompts are built inline in `worker/src/index.js` via
+  `ASSESSMENT_RUBRIC`, `TIER_GUIDE`, and `buildPrompt()`.
 - Logic: `logic/scoring_logic.js` — orphaned pre-LLM scoring scaffold,
   not wired into the Worker (see `logic/README.md`). Scoring now runs
   inside Solomon per the `ASSESSMENT_RUBRIC`.
@@ -129,16 +136,17 @@ This `skills/` folder also contains:
   — placeholder skill (separate workstream, pre-dates the CFO toolkit).
 
 The 7 CFO skills above are the designed analyst toolkit for the SWOT
-Engine; the `taste-skill` is the visual/design counterpart. Neither
-group fires automatically from the Worker today — the "runs alongside"
-and "loaded when" phrasing describes the Phase-2 target, not the
-current runtime.
+Engine. Five of them are wired at diagnose depth for the $47 Full
+Diagnostic as of this writing; `proposal-drafter` and
+`meeting-notes-extractor` are strategist / BGA only. The `taste-skill`
+is the visual/design counterpart and is not wired to the Worker's
+report-render path.
 
-For the shipped equivalent tooling (deterministic service matching,
+For the shipped BGA equivalent tooling (deterministic service matching,
 roadmap generation, document extraction, pre-send QA, approve-and-send,
 etc.), see `worker/src/bga_copilot/*` — each module there is wired into
 the Worker and has its own test file.
 
 ---
 
-**Drafted:** 2026-06-22 · **CFO Skills count:** 7 (Phase 1 contracts) · **Status:** Phase-1 specifications (contracts drafted; Phase-2 runtime integration not yet built)
+**CFO Skills count:** 7 (5 wired at $47 diagnose depth, 2 strategist/BGA only)

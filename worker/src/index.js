@@ -106,6 +106,7 @@ import { handleWorkspaceRedteam, handleWorkspacePrep } from "./bga_copilot/case_
 import { handleReadOnline } from "./bga_copilot/case_online.js";
 import { handleStaffAsk } from "./staff_ask.js";
 import { bgaStatusUpdate } from "./bga_status.js";
+import { PAID_47_SKILLS_SECTION } from "./paid47_skills.js";
 
 // Versioning for canonical records (Phase 1 architecture — see
 // docs/SOLOMON_ARCHITECTURE.md and docs/CLOUDFLARE_DATA_MODEL.md). Each
@@ -1962,6 +1963,8 @@ Primary next step is the INCLUDED 30-minute CFO By Design strategist
 review. nextStepHeadline and nextStepBody must point to it, not the
 Business Growth Analysis purchase. Do not make the Business Growth
 Analysis purchase the primary CTA inside the Full Diagnostic report.
+
+${PAID_47_SKILLS_SECTION}
 
 VOICE
 
