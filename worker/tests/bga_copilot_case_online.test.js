@@ -2,7 +2,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-import { handleReadOnline, parseOnlineReply, scrub, cleanOnlineBody, ownerName, onlineRequest, seenPages, finalText, readBlocks, lookupFacts, onlineTools, normUrl, MAX_SEARCHES } from "../src/bga_copilot/case_online.js";
+import { gradeOf, handleReadOnline, parseOnlineReply, scrub, cleanOnlineBody, ownerName, onlineRequest, seenPages, finalText, readBlocks, lookupFacts, onlineTools, normUrl, MAX_SEARCHES } from "../src/bga_copilot/case_online.js";
 import { isAllowlisted } from "../src/portal_pass.js";
 
 const env = { CONSOLE_PASSWORD: "pw", ANTHROPIC_API_KEY: "k", GHL_API_KEY: "g", GHL_LOCATION_ID: "loc" };
@@ -240,6 +240,17 @@ describe("the business online: evidence rules", () => {
     assert.equal(out.readings[0].as_of, "10/05/2026");
   });
 
+  it("only government namespaces under .us are official; any private .us site is not", () => {
+    const pg = (url) => ({ url, opened: true });
+    assert.equal(gradeOf(pg("https://propertyrecords.us/parcel/1"), "mirror"), "mirror");
+    assert.equal(gradeOf(pg("https://homes-listing.us/x"), "official"), "opened");
+    assert.equal(gradeOf(pg("https://www.sos.state.tx.us/corp"), "opened"), "official");
+    assert.equal(gradeOf(pg("https://appraiser.co.johnson.ks.us/1"), "opened"), "official");
+    assert.equal(gradeOf(pg("https://www.ksrevenue.gov/x"), "opened"), "official");
+    assert.equal(gradeOf(pg("https://search.sunbiz.org/x"), "opened"), "official");
+    assert.equal(gradeOf(pg("https://notsunbiz.org/x"), "opened"), "opened");
+  });
+
   it("a page seen only in search results is graded a listing", () => {
     const out = parseOnlineReply(reply({ readings: [{ kind: "social", url: "https://www.facebook.com/pivotsolar", facts: [{ fact: "On Facebook.", quote: "Pivot Solar | Facebook" }] }] }), seenPages(BLOCKS));
     assert.equal(out.readings[0].grade, "listing");
@@ -288,10 +299,14 @@ describe("the business online: evidence rules", () => {
       check_by_hand: [
         { url: "https://www.sos.ks.gov/business/search", why: "Asks for a human check", look_for: "Is the Kansas LLC in good standing?" },
         { url: "https://invented.test/never-seen", why: "x", look_for: "y" },
-        { url: "https://pivotsolar.com", why: "Already read", look_for: "z" },
+        { url: "https://pivotsolar.com", why: "The quote form loads but can't be run", look_for: "z" },
       ],
     }), pages());
-    assert.deepEqual(out.check_by_hand, [{ url: "https://www.sos.ks.gov/business/search", why: "Asks for a human check", look_for: "Is the Kansas LLC in good standing?" }]);
+    // A page that gave a reading but still needs a person (a form that loads but can't be run) stays on the list.
+    assert.deepEqual(out.check_by_hand, [
+      { url: "https://www.sos.ks.gov/business/search", why: "Asks for a human check", look_for: "Is the Kansas LLC in good standing?" },
+      { url: "https://pivotsolar.com", why: "The quote form loads but can't be run", look_for: "z" },
+    ]);
     // A refused page is handed over even when the model forgot to.
     const quiet = parseOnlineReply(reply({ readings: [{ kind: "website", url: "https://pivotsolar.com", facts: [{ fact: "Installs solar.", quote: "installs residential solar" }] }] }), pages());
     assert.equal(quiet.check_by_hand[0].url, "https://www.sos.ks.gov/business/search");

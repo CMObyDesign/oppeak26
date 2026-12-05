@@ -23,7 +23,8 @@ const TAKEAWAY_IMPACT = ["strength", "risk", "opportunity", "question"];
 // How a reading was checked, strongest first. "listing" = seen only in search results; never set by the model.
 export const GRADES = ["official", "opened", "mirror", "listing"];
 // Government and state registry hosts: the only pages graded as an official record.
-const OFFICIAL_HOST = /(\.gov|\.us|^sunbiz\.org|\.sunbiz\.org|^myfloridalicense\.com|\.myfloridalicense\.com)$/i;
+// .us alone is open to anyone, so only the state and local government namespaces under it count.
+const OFFICIAL_HOST = /(\.gov|\.(state|co|county|ci|city|town|vil|twp)(\.[a-z0-9-]+)?\.[a-z]{2}\.us|(^|\.)sunbiz\.org|(^|\.)myfloridalicense\.com)$/i;
 // Which area a page can fill, by its host: a Facebook page never fills the Google profile box.
 const SOCIAL_HOST = /(^|\.)(facebook|instagram|linkedin|tiktok|youtube|x|twitter|threads|pinterest)\.(com|net)$/i;
 const GOOGLE_HOST = /(^|\.)(google\.[a-z.]+|g\.page|goo\.gl|business\.site)$/i;
@@ -349,18 +350,20 @@ export function parseOnlineReply(text, pages) {
   // Pages to open by hand: every fetch that was refused, plus those the model handed over (only pages it saw).
   const check_by_hand = [];
   const handed = new Set();
-  const hand = (url, why, look_for) => {
+  // An explicit hand-off stays even when the page also gave a reading (a search form that loaded but can't be
+  // run); a refused fetch is dropped only if the page was read after all.
+  const hand = (url, why, look_for, explicit) => {
     const k = normUrl(url);
-    if (!k || handed.has(k) || readings.some((r) => normUrl(r.url) === k && r.grade !== "listing")) return;
+    if (!k || handed.has(k) || (!explicit && readings.some((r) => normUrl(r.url) === k && r.grade !== "listing"))) return;
     handed.add(k);
     check_by_hand.push({ url, why: scrub(str(why, 160)) || "Couldn't be read automatically", look_for: scrub(str(look_for, 200)) });
   };
   for (const h of list(p.check_by_hand, 8)) {
     const k = normUrl(h?.url);
     const known = pages.get(k)?.url ?? pages.blocked?.get(k)?.url;
-    if (known) hand(known, h?.why, h?.look_for);
+    if (known) hand(known, h?.why, h?.look_for, true);
   }
-  for (const [, b] of pages.blocked ?? []) hand(b.url, "The page refused an automated read", "");
+  for (const [, b] of pages.blocked ?? []) hand(b.url, "The page refused an automated read", "", false);
   // The summary is the model's own words: kept only when something it found passed the checks.
   return { readings, not_found, not_found_checked, check_by_hand: check_by_hand.slice(0, 8), summary: readings.length ? scrub(str(p.summary, 1200)) : "", takeaways };
 }
