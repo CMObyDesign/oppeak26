@@ -8,10 +8,9 @@ metadata:
   updated: 2026-06-22
 ---
 
-> **STATUS: DESIGNED / DOCUMENTED / NOT WIRED INTO RUNTIME**
+> **STATUS: WIRED INTO SOLOMON.** The `## Diagnose` section below is the live contract Solomon applies at $47 Full Diagnostic depth (`worker/src/paid47_skills.js`). The full file body (minus frontmatter and this banner) is bundled into `worker/src/bga_copilot/skills_bundle.js` for the Business Growth Analysis.
 >
-> Editing this file does not change production Solomon behavior.
-> See [/skills/README.md](../README.md) for intended future tier policy.
+> See [/skills/README.md](../README.md) for the tier access matrix.
 
 # Cash Flow Forecaster
 
@@ -102,6 +101,17 @@ Surface these without being asked:
 - Show the math but keep it tight; reserve detail for the appendix
 - Confidence tagging: 🟢 from actual data / 🟡 derived assumption / 🔴 client-stated assumption pending verification
 - Never publish a forecast without naming its single biggest assumption
+
+## Diagnose (what Solomon applies at $47 depth)
+
+Applies on paths: `rehab`, `needs-attention`, `growth`.
+
+- Treat cash position as timing, not a profitability check. Runway is weeks of fixed-cost coverage, not months of revenue.
+- When the owner names current cash and monthly debt service, size runway with deterministic math. Flag runway below 8 weeks of fixed costs as a cash-timing risk.
+- The three levers that most often create cash-timing distress are receivables timing (customers paying in >30 days), owner draws, and debt service. Name whichever ones the intake evidence actually supports; do not pattern-match all three without evidence.
+- Debt service above 15% of revenue is a cash-flow constraint. Surface it as such and hand the restructure lens to the Debt Restructure discipline; do not resolve the path at $47.
+- Owner draws plus payroll above 35% of outflows signals operating-leverage pressure. Name the constraint; do not claim causation without more evidence.
+- Do not publish a forecast number (weekly burn in dollars, runway in weeks) the $47 intake cannot support. Name the missing input in questionsToClarify[].
 
 ## Related Skills
 

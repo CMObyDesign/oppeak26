@@ -8,10 +8,9 @@ metadata:
   updated: 2026-06-22
 ---
 
-> **STATUS: DESIGNED / DOCUMENTED / NOT WIRED INTO RUNTIME**
+> **STATUS: WIRED INTO SOLOMON.** The `## Diagnose` section below is the live contract Solomon applies at $47 Full Diagnostic depth (`worker/src/paid47_skills.js`). The full file body (minus frontmatter and this banner) is bundled into `worker/src/bga_copilot/skills_bundle.js` for the Business Growth Analysis.
 >
-> Editing this file does not change production Solomon behavior.
-> See [/skills/README.md](../README.md) for intended future tier policy.
+> See [/skills/README.md](../README.md) for the tier access matrix.
 
 # Debt Restructure Analyzer
 
@@ -102,6 +101,17 @@ For each high-damage obligation, list:
 - Effective APR > monthly payment as the framing number — clients undervalue APR and overweight payment
 - Confidence tagging: 🟢 from documented terms / 🟡 inferred / 🔴 estimated pending lender confirmation
 - Never promise an approval — recommend a path and rank probability
+
+## Diagnose (what Solomon applies at $47 depth)
+
+Applies on paths: `rehab`, `needs-attention`.
+
+- Lead with effective APR, not monthly payment. MCA factor rate × term quickly reveals >60% effective APR. When the intake names MCA-like debt (daily or weekly debit, factor rate, cash advance), surface the APR lens so the owner is not reading payment in isolation.
+- Total monthly debt service above 15% of revenue is a structural constraint on growth moves. Flag it as such.
+- Multiple MCAs stacked (3+) is a closing-window pattern. Surface the refinance-eligibility risk before it closes.
+- Personal guarantee on multiple obligations is an asset-protection flag worth surfacing even when the business is otherwise stable.
+- DSCR below 1.0 means current operations cannot service current debt. Do not recommend any growth move while this is true. SUPPORTABILITY LANGUAGE still applies: investigate and name the constraint; do not foreclose the business or prescribe a specific path at $47.
+- Do not recommend a specific restructure path at $47 (no "refi these four into one SBA"). The $47 diagnosis surfaces the constraint and names restructure as the next validation; the strategist review decides the path. Never promise an approval.
 
 ## Related Skills
 

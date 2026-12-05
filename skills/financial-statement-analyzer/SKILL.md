@@ -8,10 +8,9 @@ metadata:
   updated: 2026-06-22
 ---
 
-> **STATUS: DESIGNED / DOCUMENTED / NOT WIRED INTO RUNTIME**
+> **STATUS: WIRED INTO SOLOMON.** The `## Diagnose` section below is the live contract Solomon applies at $47 Full Diagnostic depth (`worker/src/paid47_skills.js`), and only when the intake supplied uploaded documents. The full file body (minus frontmatter and this banner) is bundled into `worker/src/bga_copilot/skills_bundle.js` for the Business Growth Analysis.
 >
-> Editing this file does not change production Solomon behavior.
-> See [/skills/README.md](../README.md) for intended future tier policy.
+> See [/skills/README.md](../README.md) for the tier access matrix.
 
 # Financial Statement Analyzer
 
@@ -100,6 +99,18 @@ Surface these without being asked:
 - Every finding: What + Why + How (to act)
 - Confidence tagging: 🟢 verified from statements / 🟡 inferred / 🔴 assumed pending client confirmation
 - Never invent numbers — if a line is missing, say it's missing
+
+## Diagnose (what Solomon applies at $47 depth)
+
+Applies on paths: `rehab`, `needs-attention`, `growth` — **only when the intake supplied uploaded documents** and financialSnapshot[] carries at least one entry with sourceType `deterministic_fact` drawn from a statement. If no documents were uploaded, this discipline is DISABLED; do not pretend statements were reviewed.
+
+- Single customer above 20% of revenue (when the statement shows the concentration) is a financing-readiness flag. Surface it; do not conclude the customer relationship is unhealthy without more evidence.
+- Gross margin trended down more than 5 percentage points over 12 months is a pricing or COGS structural issue. Name it as a gap worth investigating; do not conclude the cause at $47.
+- Owner compensation plus draws above 40% of revenue caps debt capacity AND signals owner dependency. Surface both implications when the statement supports it.
+- "Uncategorized" or "Other" line items above 2% of revenue are a bookkeeping-cleanup prerequisite. Name cleanup as a precondition for deeper analysis.
+- Statement footings that do not tie (BS does not balance, net income does not reconcile to retained-earnings movement) are a data-integrity issue. Refuse to build findings on top of uncleaned statements; name the integrity issue as the first gap.
+- Never invent a line item. If a number is missing from the uploaded statements, say it is missing.
+- Confidence tagging per finding that sources the uploaded statements: 🟢 verified from statement / 🟡 inferred / 🔴 owner estimate pending statement.
 
 ## Related Skills
 

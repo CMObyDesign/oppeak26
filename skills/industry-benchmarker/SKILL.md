@@ -8,10 +8,9 @@ metadata:
   updated: 2026-06-22
 ---
 
-> **STATUS: DESIGNED / DOCUMENTED / NOT WIRED INTO RUNTIME**
+> **STATUS: WIRED INTO SOLOMON.** The `## Diagnose` section below is the live contract Solomon applies at $47 Full Diagnostic depth (`worker/src/paid47_skills.js`). The full file body (minus frontmatter and this banner) is bundled into `worker/src/bga_copilot/skills_bundle.js` for the Business Growth Analysis.
 >
-> Editing this file does not change production Solomon behavior.
-> See [/skills/README.md](../README.md) for intended future tier policy.
+> See [/skills/README.md](../README.md) for the tier access matrix.
 
 # Industry Benchmarker
 
@@ -95,6 +94,17 @@ Client's full statement profile mapped against peer benchmarks across all five r
 - Never present a benchmark as "industry standard" without specifying NAICS + revenue band
 - Confidence tagging: 🟢 RMA/IRS direct match / 🟡 adjacent NAICS or revenue band interpolated / 🔴 estimate or proxy
 - If no defensible benchmark: say "no comparable peer data" and stop. Don't invent.
+
+## Diagnose (what Solomon applies at $47 depth)
+
+Applies on path: `growth`.
+
+- NEVER invent benchmark numbers. If no defensible RMA, IRS SOI, BizMiner, IBISWorld, or Census cite exists for the client's NAICS and revenue band, say "no comparable peer data available at this scale" and stop. Do not fall back to generic industry averages.
+- ALWAYS cite the source when a benchmark is used (RMA Annual Statement Studies, IRS Statistics of Income, BizMiner, IBISWorld, Census). A number without a cite is not a benchmark; it is a guess.
+- ALWAYS specify the revenue band. A $500K landscaper and a $50M landscaper share NAICS but not financial structure. Benchmarks must match revenue scale.
+- When the intake does not supply NAICS or a vertical specific enough for a defensible comparison, say so and treat the question as unanswered at $47.
+- Report benchmark comparisons as a range (median plus interquartile range) rather than a single point estimate when the source supports it.
+- Confidence tagging on any benchmark cited: 🟢 direct RMA / IRS match / 🟡 adjacent NAICS or interpolated revenue band / 🔴 proxy or estimate.
 
 ## Related Skills
 
