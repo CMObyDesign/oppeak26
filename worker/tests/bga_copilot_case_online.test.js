@@ -270,9 +270,11 @@ describe("the business online: evidence rules", () => {
     const out = parseOnlineReply(reply({ readings: [
       { kind: "google", url: "https://www.google.com/maps/place/Pivot+Solar", facts: [{ fact: "5.0 from 4 reviews.", quote: "5.0 (4 reviews)" }] },
       { kind: "reviews", url: "https://ecohome.test/pivot", facts: [{ fact: "5.0 from 4 reviews.", quote: "5.0 (4 reviews)" }] },
-    ] }), seenPages([...GOOGLE, ...dup]));
+    ], takeaways: [{ point: "Four five-star reviews, but old.", impact: "opportunity", for: "marketing", url: "https://ecohome.test/pivot" }] }), seenPages([...GOOGLE, ...dup]));
     assert.equal(out.readings.length, 1);
     assert.ok(!out.not_found.includes("reviews")); // found, then counted once: not "not found"
+    // Its takeaway follows the fact to the page that kept it.
+    assert.deepEqual(out.takeaways.map((t) => t.url), ["https://www.google.com/maps/place/Pivot+Solar"]);
   });
 
   it("a repeated fact stays with the strongest page, not the first one listed", () => {

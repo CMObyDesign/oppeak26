@@ -318,15 +318,22 @@ export function parseOnlineReply(text, pages) {
   // The strongest page keeps a repeated fact (an official record over a directory listing), whatever the order.
   // Areas with a checked fact count as found before repeats are removed: a repeat isn't an absence.
   const found = new Set(drafts.filter((d) => d.facts.length).map((d) => d.kind));
-  const seenQuotes = new Set();
+  const seenQuotes = new Map(); // key → the page that kept it
+  const movedTo = new Map(); // a page whose facts all went to another page → that page (its takeaways follow)
   const rank = (g) => GRADES.indexOf(g);
   for (const d of [...drafts].sort((a, b) => rank(a.grade) - rank(b.grade))) {
+    const had = d.facts.length;
+    let to = "";
     d.facts = d.facts.filter((f) => {
       const q = REVIEW_KINDS.has(d.kind) ? `review|${squash(f.quote)}` : `${squash(f.quote)}|${squash(f.fact)}`;
-      if (seenQuotes.has(q)) return false;
-      seenQuotes.add(q);
+      if (seenQuotes.has(q)) {
+        to ||= seenQuotes.get(q);
+        return false;
+      }
+      seenQuotes.set(q, d.page.url);
       return true;
     });
+    if (had && !d.facts.length && to) movedTo.set(normUrl(d.page.url), to);
   }
   const readings = [];
   for (const { r, page, kind, keep, grade, facts } of drafts) {
@@ -354,7 +361,9 @@ export function parseOnlineReply(text, pages) {
   const points = new Set();
   const takeaways = list(p.takeaways, 6)
     .map((t) => {
-      const r = readings.find((x) => normUrl(x.url) === normUrl(t?.url));
+      // A takeaway whose page was folded into another (its facts were repeats) rests on that page instead.
+      const u = movedTo.get(normUrl(t?.url)) ?? t?.url;
+      const r = readings.find((x) => normUrl(x.url) === normUrl(u));
       const impact = TAKEAWAY_IMPACT.includes(t?.impact) ? t.impact : "question";
       return { point: scrub(str(t?.point, 300)), impact: r ? capImpact(impact, r) : impact, for: TAKEAWAY_FOR.includes(t?.for) ? t.for : "other", url: r?.url ?? "" };
     })
