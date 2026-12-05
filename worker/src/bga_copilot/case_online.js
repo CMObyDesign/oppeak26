@@ -297,8 +297,8 @@ export function parseOnlineReply(text, pages) {
   let p;
   try { p = JSON.parse(text.slice(start, end + 1)); } catch { return null; }
   if (!p || !Array.isArray(p.readings)) return null;
-  const readings = [];
-  const seenQuotes = new Set(); // one fact, one box: a quote repeated on another site counts once
+  // Each reading's checked facts first; repeats are settled after, in favour of the strongest evidence.
+  const drafts = [];
   for (const r of list(p.readings, 20)) {
     // Only pages the tools actually returned: no url Solomon made up.
     const page = pages.get(normUrl(r?.url));
@@ -310,25 +310,33 @@ export function parseOnlineReply(text, pages) {
       .map((f) => ({ fact: str(f?.fact, 300), quote: str(f?.quote, 300) }))
       // Every fact carries the page's own words. An opened page must contain them; a search-only page
       // can't be checked, and says so.
-      .filter((f) => f.fact && f.quote && (!page.opened || body.includes(squash(f.quote))))
-      .filter((f) => {
-        // Reviews repeat word for word across sites: those count once by their words. Elsewhere short words like
-        // "Status: ACTIVE" can belong to different records, so the fact itself is part of the key.
-        const q = REVIEW_KINDS.has(kind) ? `review|${squash(f.quote)}` : `${squash(f.quote)}|${squash(f.fact)}`;
-        if (seenQuotes.has(q)) return false;
-        seenQuotes.add(q);
-        return true;
-      })
-      .map((f) => ({ fact: scrub(f.fact, keep), quote: scrub(f.quote, keep), checked: page.opened }));
+      .filter((f) => f.fact && f.quote && (!page.opened || body.includes(squash(f.quote))));
+    drafts.push({ r, page, kind, keep, grade: gradeOf(page, r?.grade), facts });
+  }
+  // One fact, one box. Reviews repeat word for word across sites: those count once by their words. Elsewhere
+  // short words like "Status: ACTIVE" can belong to different records, so the fact itself is part of the key.
+  // The strongest page keeps a repeated fact (an official record over a directory listing), whatever the order.
+  const seenQuotes = new Set();
+  const rank = (g) => GRADES.indexOf(g);
+  for (const d of [...drafts].sort((a, b) => rank(a.grade) - rank(b.grade))) {
+    d.facts = d.facts.filter((f) => {
+      const q = REVIEW_KINDS.has(d.kind) ? `review|${squash(f.quote)}` : `${squash(f.quote)}|${squash(f.fact)}`;
+      if (seenQuotes.has(q)) return false;
+      seenQuotes.add(q);
+      return true;
+    });
+  }
+  const readings = [];
+  for (const { r, page, kind, keep, grade, facts } of drafts) {
     if (!facts.length) continue;
     readings.push({
       kind,
       title: scrub(str(r?.title, 160) || page.title, keep) || "Web page",
       url: page.url,
       match: ["sure", "likely", "unsure"].includes(r?.match) ? r.match : "unsure",
-      grade: gradeOf(page, r?.grade),
+      grade,
       as_of: scrub(str(r?.as_of, 40)),
-      facts,
+      facts: facts.map((f) => ({ fact: scrub(f.fact, keep), quote: scrub(f.quote, keep), checked: page.opened })),
     });
   }
   // What came back empty is "not found", whatever the model said: every kind we look for that has no reading.

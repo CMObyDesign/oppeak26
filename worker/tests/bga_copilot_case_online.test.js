@@ -274,6 +274,15 @@ describe("the business online: evidence rules", () => {
     assert.equal(out.readings.length, 1);
   });
 
+  it("a repeated fact stays with the strongest page, not the first one listed", () => {
+    const dir = { type: "web_search_tool_result", tool_use_id: "s3", content: [{ type: "web_search_result", url: "https://bizdirectory.test/pivot", title: "Status ACTIVE Pivot Solar", encrypted_content: "q" }] };
+    const out = parseOnlineReply(reply({ readings: [
+      { kind: "filing", url: "https://bizdirectory.test/pivot", facts: [{ fact: "The LLC is active.", quote: "Status ACTIVE" }] },
+      { kind: "filing", url: "https://search.sunbiz.org/Inquiry/detail/1", facts: [{ fact: "The LLC is active.", quote: "Status ACTIVE" }] },
+    ] }), seenPages([dir, ...SUNBIZ]));
+    assert.deepEqual(out.readings.map((r) => [r.url, r.grade]), [["https://search.sunbiz.org/Inquiry/detail/1", "official"]]);
+  });
+
   it("the same short words on two records are two facts: an LLC and its DBA can both say ACTIVE", () => {
     const dba = fetched("f4", "https://search.sunbiz.org/Inquiry/fictitious/2", "Fictitious name Sun Pivot. Owner Pivot Solar LLC. Status ACTIVE.");
     const out = parseOnlineReply(reply({ readings: [
