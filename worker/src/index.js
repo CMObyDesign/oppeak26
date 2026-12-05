@@ -102,7 +102,7 @@ import { handleGuide } from "./guide/guide.js";
 import { handleDraftIntake } from "./bga_copilot/draft_intake.js";
 import { handleReadDoc, handleBuildBase } from "./bga_copilot/case_workspace.js";
 import { handleWorkspaceRoadmap } from "./bga_copilot/case_roadmap.js";
-import { handleWorkspaceRedteam, handleWorkspacePrep } from "./bga_copilot/case_deliver.js";
+import { handleWorkspaceRedteam, handleWorkspaceChallenge, handleWorkspacePrep } from "./bga_copilot/case_deliver.js";
 import { handleReadOnline } from "./bga_copilot/case_online.js";
 import { handleStaffAsk } from "./staff_ask.js";
 import { bgaStatusUpdate } from "./bga_status.js";
@@ -8705,6 +8705,9 @@ async function routeFetch(request, env, ctx) {
     }
     if (path === "/asksolomon/case/workspace-redteam") {
       return handleWorkspaceRedteam(request, env, { checkPassword: checkConsolePassword });
+    }
+    if (path === "/asksolomon/case/workspace-challenge") {
+      return handleWorkspaceChallenge(request, env, { checkPassword: checkConsolePassword });
     }
     if (path === "/asksolomon/case/workspace-prep") {
       return handleWorkspacePrep(request, env, { checkPassword: checkConsolePassword });

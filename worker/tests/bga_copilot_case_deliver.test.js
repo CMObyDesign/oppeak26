@@ -119,3 +119,46 @@ it("the red-team check and call prep see the whole roadmap (up to 25 findings an
   assert.equal(r.actions.length, 18);
   assert.ok(r.findings[0].text.length > 400);
 });
+
+describe("workspace challenge (five lenses and a verdict)", () => {
+  const good = {
+    lenses: [
+      { lens: "symptom_cause", flags: [{ where: "a1", problem: "Collections are the symptom; pricing is the cause.", fix: "Add a pricing review first." }] },
+      { lens: "supportability", flags: [] },
+      { lens: "catalog_bias", flags: [] },
+      { lens: "dependencies", flags: [] },
+      { lens: "certainty", flags: [] },
+    ],
+    verdict: "revise",
+    why: "One real concern.",
+  };
+  it("reads all five lenses in order, normalizes where, and keeps the verdict", async () => {
+    const { parseChallengeReply, CHALLENGE_LENSES } = await import("../src/bga_copilot/case_deliver.js");
+    const r = parseChallengeReply(JSON.stringify(good));
+    assert.deepEqual(r.lenses.map((l) => l.lens), CHALLENGE_LENSES);
+    assert.equal(r.lenses[0].flags[0].where, "A1");
+    assert.equal(r.verdict, "revise");
+  });
+  it("refuses a reply that skips a lens or has no valid verdict (a skipped lens would let its risk through)", async () => {
+    const { parseChallengeReply } = await import("../src/bga_copilot/case_deliver.js");
+    assert.equal(parseChallengeReply(JSON.stringify({ ...good, lenses: good.lenses.slice(0, 4) })), null);
+    assert.equal(parseChallengeReply(JSON.stringify({ ...good, verdict: "maybe" })), null);
+  });
+  it("runs end to end on the roadmap and is open to the portal's staff pass", async () => {
+    const { handleWorkspaceChallenge, CHALLENGE_SYSTEM } = await import("../src/bga_copilot/case_deliver.js");
+    const s = stub(JSON.stringify(good));
+    try {
+      const res = await handleWorkspaceChallenge(req("/asksolomon/case/workspace-challenge", BODY), env, { checkPassword });
+      const j = await res.json();
+      assert.equal(res.status, 200);
+      assert.equal(j.verdict, "revise");
+      const sent = JSON.parse(s.calls.find((c) => c.url.includes("anthropic")).init.body);
+      assert.ok(sent.messages[0].content.includes("A1: Pull transcripts"));
+      assert.equal(sent.system, CHALLENGE_SYSTEM);
+    } finally {
+      s.restore();
+    }
+    assert.ok(isAllowlisted("/asksolomon/case/workspace-challenge", "POST"));
+    assert.match(CHALLENGE_SYSTEM, /Skill: debt-restructure-analyzer/); // judged with the same CFO methods as the roadmap
+  });
+});
