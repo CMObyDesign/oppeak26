@@ -2,7 +2,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-import { handleReadOnline, parseOnlineReply, scrub, cleanOnlineBody, ownerName, onlineRequest, seenPages, finalText, readBlocks, lookupFacts, onlineTools, normUrl, MAX_SEARCHES } from "../src/bga_copilot/case_online.js";
+import { gradeOf, handleReadOnline, parseOnlineReply, scrub, cleanOnlineBody, ownerName, onlineRequest, seenPages, finalText, readBlocks, lookupFacts, onlineTools, normUrl, MAX_SEARCHES } from "../src/bga_copilot/case_online.js";
 import { isAllowlisted } from "../src/portal_pass.js";
 
 const env = { CONSOLE_PASSWORD: "pw", ANTHROPIC_API_KEY: "k", GHL_API_KEY: "g", GHL_LOCATION_ID: "loc" };
@@ -210,5 +210,180 @@ describe("case workspace: the business online", () => {
     const r = new Request("https://x/asksolomon/case/read-online", { method: "POST", body: "{}" });
     const res = await handleReadOnline(r, env, { checkPassword, fetchImpl: async () => { throw new Error("no"); } });
     assert.equal(res.status, 401);
+  });
+});
+
+describe("the business online: evidence rules", () => {
+  const fetched = (id, url, data) => [
+    { type: "server_tool_use", id, name: "web_fetch", input: { url } },
+    { type: "web_fetch_tool_result", tool_use_id: id, content: { type: "web_fetch_result", url, content: { type: "document", source: { type: "text", media_type: "text/plain", data } } } },
+  ];
+  const SUNBIZ = fetched("f9", "https://search.sunbiz.org/Inquiry/detail/1", "Pivot Solar LLC. Foreign Limited Liability. Status ACTIVE. Filed 10/05/2026. Registered agent 3316 NW 6th St, Cape Coral, FL 33993.");
+  const GOOGLE = fetched("f8", "https://www.google.com/maps/place/Pivot+Solar", "Pivot Solar. Permanently closed. 5.0 (4 reviews).");
+  const FB = fetched("f7", "https://www.facebook.com/pivotsolar", "Pivot Solar. 98 followers. Installs in both Kansas and Missouri.");
+  const REFUSED = [
+    { type: "server_tool_use", id: "f6", name: "web_fetch", input: { url: "https://www.sos.ks.gov/business/search" } },
+    { type: "web_fetch_tool_result", tool_use_id: "f6", content: { type: "web_fetch_tool_error", error_code: "url_not_accessible" } },
+  ];
+  const LISTED = { type: "web_search_tool_result", tool_use_id: "s2", content: [{ type: "web_search_result", url: "https://www.yelp.test/biz/pivot-solar", title: "Pivot Solar - Yelp", encrypted_content: "z" }] };
+  const pages = () => seenPages([...BLOCKS, LISTED, ...SUNBIZ, ...GOOGLE, ...FB, ...REFUSED]);
+
+  it("grades each reading by how it was checked, and dates it", () => {
+    const out = parseOnlineReply(reply({ readings: [
+      { kind: "filing", url: "https://search.sunbiz.org/Inquiry/detail/1", grade: "opened", as_of: "10/05/2026", facts: [{ fact: "Active foreign LLC.", quote: "Status ACTIVE" }] },
+      { kind: "website", url: "https://pivotsolar.com", grade: "official", facts: [{ fact: "Installs solar.", quote: "installs residential solar" }] },
+      { kind: "social", url: "https://www.facebook.com/pivotsolar", grade: "mirror", facts: [{ fact: "98 followers.", quote: "98 followers" }] },
+      { kind: "other", url: "https://www.pivotsolar.com/", facts: [{ fact: "A listing.", quote: "Pivot Solar" }] },
+    ] }), pages());
+    // Official only for a registry page that was opened; the model can't promote the business's own site.
+    assert.deepEqual(out.readings.map((r) => r.grade), ["official", "opened", "mirror", "opened"]);
+    assert.equal(out.readings[0].as_of, "10/05/2026");
+  });
+
+  it("only government namespaces under .us are official; any private .us site is not", () => {
+    const pg = (url) => ({ url, opened: true });
+    assert.equal(gradeOf(pg("https://propertyrecords.us/parcel/1"), "mirror"), "mirror");
+    assert.equal(gradeOf(pg("https://homes-listing.us/x"), "official"), "opened");
+    assert.equal(gradeOf(pg("https://www.sos.state.tx.us/corp"), "opened"), "official");
+    assert.equal(gradeOf(pg("https://appraiser.co.johnson.ks.us/1"), "opened"), "official");
+    assert.equal(gradeOf(pg("https://www.ksrevenue.gov/x"), "opened"), "official");
+    assert.equal(gradeOf(pg("https://search.sunbiz.org/x"), "opened"), "official");
+    assert.equal(gradeOf(pg("https://notsunbiz.org/x"), "opened"), "opened");
+    // A government namespace can be the whole host name.
+    assert.equal(gradeOf(pg("https://co.johnson.ks.us/parcel/1"), "opened"), "official");
+    assert.equal(gradeOf(pg("https://www.state.nj.us/x"), "opened"), "official");
+    assert.equal(gradeOf(pg("https://notstate.nj.us/x"), "opened"), "opened");
+  });
+
+  it("a page seen only in search results is graded a listing", () => {
+    const out = parseOnlineReply(reply({ readings: [{ kind: "social", url: "https://www.facebook.com/pivotsolar", facts: [{ fact: "On Facebook.", quote: "Pivot Solar | Facebook" }] }] }), seenPages(BLOCKS));
+    assert.equal(out.readings[0].grade, "listing");
+  });
+
+  it("right box, right source: Facebook facts never fill the Google profile", () => {
+    const out = parseOnlineReply(reply({ readings: [
+      { kind: "google", url: "https://www.facebook.com/pivotsolar", facts: [{ fact: "98 followers.", quote: "98 followers" }] },
+      { kind: "google", url: "https://www.google.com/maps/place/Pivot+Solar", facts: [{ fact: "Google marks it permanently closed.", quote: "Permanently closed" }] },
+      { kind: "google", url: "https://pivotsolar.com", facts: [{ fact: "Installs solar.", quote: "installs residential solar" }] },
+    ] }), pages());
+    assert.deepEqual(out.readings.map((r) => r.kind), ["social", "google", "other"]);
+  });
+
+  it("one fact, one box: the same words on two sites count once", () => {
+    const dup = fetched("f5", "https://ecohome.test/pivot", "Reviews: Pivot Solar. Permanently closed. 5.0 (4 reviews).");
+    const out = parseOnlineReply(reply({ readings: [
+      { kind: "google", url: "https://www.google.com/maps/place/Pivot+Solar", facts: [{ fact: "5.0 from 4 reviews.", quote: "5.0 (4 reviews)" }] },
+      { kind: "reviews", url: "https://ecohome.test/pivot", facts: [{ fact: "5.0 from 4 reviews.", quote: "5.0 (4 reviews)" }] },
+    ], takeaways: [{ point: "Four five-star reviews, but old.", impact: "opportunity", for: "marketing", url: "https://ecohome.test/pivot" }] }), seenPages([...GOOGLE, ...dup]));
+    assert.equal(out.readings.length, 1);
+    assert.ok(!out.not_found.includes("reviews")); // found, then counted once: not "not found"
+    // Its takeaway follows the fact to the page that kept it.
+    assert.deepEqual(out.takeaways.map((t) => t.url), ["https://www.google.com/maps/place/Pivot+Solar"]);
+    // A takeaway from a page that may not be this business stays a question after it moves.
+    const unsure = parseOnlineReply(reply({ readings: [
+      { kind: "google", url: "https://www.google.com/maps/place/Pivot+Solar", match: "sure", facts: [{ fact: "5.0 from 4 reviews.", quote: "5.0 (4 reviews)" }] },
+      { kind: "reviews", url: "https://ecohome.test/pivot", match: "unsure", facts: [{ fact: "5.0 from 4 reviews.", quote: "5.0 (4 reviews)" }] },
+    ], takeaways: [{ point: "Strong reviews.", impact: "strength", for: "marketing", url: "https://ecohome.test/pivot" }] }), seenPages([...GOOGLE, ...dup]));
+    assert.deepEqual(unsure.takeaways.map((t) => t.impact), ["question"]);
+    // A page whose repeats landed on two different pages stays itself: its takeaway keeps its own source.
+    const third = fetched("f3", "https://yelp.test/pivot", "Pivot Solar. Missed two appointments. 5.0 (4 reviews).");
+    const split = fetched("f2", "https://bbb.test/pivot", "Missed two appointments.");
+    const spread = parseOnlineReply(reply({ readings: [
+      { kind: "google", url: "https://www.google.com/maps/place/Pivot+Solar", match: "sure", facts: [{ fact: "5.0 from 4 reviews.", quote: "5.0 (4 reviews)" }] },
+      { kind: "reviews", url: "https://bbb.test/pivot", match: "sure", facts: [{ fact: "Missed appointments.", quote: "Missed two appointments." }] },
+      { kind: "reviews", url: "https://yelp.test/pivot", match: "sure", facts: [{ fact: "Missed appointments.", quote: "Missed two appointments." }, { fact: "5.0 from 4 reviews.", quote: "5.0 (4 reviews)" }] },
+    ], takeaways: [{ point: "Reviews mention missed appointments.", impact: "risk", for: "operations", url: "https://yelp.test/pivot" }] }), seenPages([...GOOGLE, ...split, ...third]));
+    assert.deepEqual(spread.takeaways.map((t) => t.url), ["https://yelp.test/pivot"]);
+    // A repeat stays with the page that is surely this business, even when a page that may not be is listed first.
+    const other = fetched("f1b", "https://maps.example.test/pivot-energy", "Pivot Energy. Permanently closed.");
+    const mixed = parseOnlineReply(reply({ readings: [
+      { kind: "reviews", url: "https://maps.example.test/pivot-energy", match: "unsure", facts: [{ fact: "Closed.", quote: "Permanently closed." }] },
+      { kind: "google", url: "https://www.google.com/maps/place/Pivot+Solar", match: "sure", facts: [{ fact: "Closed.", quote: "Permanently closed." }] },
+    ], takeaways: [{ point: "Google marks it closed.", impact: "risk", for: "marketing", url: "https://www.google.com/maps/place/Pivot+Solar" }] }), seenPages([...GOOGLE, ...other]));
+    assert.deepEqual(mixed.takeaways.map((t) => [t.url, t.impact]), [["https://www.google.com/maps/place/Pivot+Solar", "risk"]]);
+  });
+
+  it("a repeated fact stays with the strongest page, not the first one listed", () => {
+    const dir = { type: "web_search_tool_result", tool_use_id: "s3", content: [{ type: "web_search_result", url: "https://bizdirectory.test/pivot", title: "Status ACTIVE Pivot Solar", encrypted_content: "q" }] };
+    const out = parseOnlineReply(reply({ readings: [
+      { kind: "filing", url: "https://bizdirectory.test/pivot", facts: [{ fact: "The LLC is active.", quote: "Status ACTIVE" }] },
+      { kind: "filing", url: "https://search.sunbiz.org/Inquiry/detail/1", facts: [{ fact: "The LLC is active.", quote: "Status ACTIVE" }] },
+    ] }), seenPages([dir, ...SUNBIZ]));
+    assert.deepEqual(out.readings.map((r) => [r.url, r.grade]), [["https://search.sunbiz.org/Inquiry/detail/1", "official"]]);
+  });
+
+  it("the same short words on two records are two facts: an LLC and its DBA can both say ACTIVE", () => {
+    const dba = fetched("f4", "https://search.sunbiz.org/Inquiry/fictitious/2", "Fictitious name Sun Pivot. Owner Pivot Solar LLC. Status ACTIVE.");
+    const out = parseOnlineReply(reply({ readings: [
+      { kind: "filing", url: "https://search.sunbiz.org/Inquiry/detail/1", facts: [{ fact: "The LLC is active.", quote: "Status ACTIVE" }] },
+      { kind: "filing", url: "https://search.sunbiz.org/Inquiry/fictitious/2", facts: [{ fact: "The DBA Sun Pivot is active.", quote: "Status ACTIVE" }] },
+    ] }), seenPages([...SUNBIZ, ...dba]));
+    assert.equal(out.readings.length, 2);
+  });
+
+  it("caps what a takeaway can claim by its page: listings, unsure matches, ownership from a filing", () => {
+    const out = parseOnlineReply(reply({
+      readings: [
+        { kind: "filing", url: "https://search.sunbiz.org/Inquiry/detail/1", match: "sure", facts: [{ fact: "Agent at Cape Coral.", quote: "Registered agent" }] },
+        { kind: "social", url: "https://www.facebook.com/pivotsolar", match: "unsure", facts: [{ fact: "98 followers.", quote: "98 followers" }] },
+        { kind: "reviews", url: "https://www.yelp.test/biz/pivot-solar", match: "sure", facts: [{ fact: "On Yelp.", quote: "Pivot Solar - Yelp" }] },
+        { kind: "google", url: "https://www.google.com/maps/place/Pivot+Solar", match: "sure", facts: [{ fact: "Closed.", quote: "Permanently closed" }] },
+      ],
+      takeaways: [
+        { point: "The Cape Coral address could be an asset.", impact: "opportunity", for: "capital", url: "https://search.sunbiz.org/Inquiry/detail/1" },
+        { point: "An active Facebook audience.", impact: "strength", for: "marketing", url: "https://www.facebook.com/pivotsolar" },
+        { point: "No reviews anywhere.", impact: "risk", for: "marketing", url: "https://www.yelp.test/biz/pivot-solar" },
+        { point: "Google marks the profile permanently closed.", impact: "risk", for: "marketing", url: "https://www.google.com/maps/place/Pivot+Solar" },
+        { point: "Google marks the profile permanently closed.", impact: "risk", for: "marketing", url: "https://www.google.com/maps/place/Pivot+Solar" },
+      ],
+    }), pages());
+    assert.deepEqual(out.takeaways.map((t) => t.impact), ["question", "question", "question", "risk"]); // and the repeat dropped
+  });
+
+  it("hands pages that refused an automated read to the advisor, with what to look for", () => {
+    const out = parseOnlineReply(reply({
+      readings: [{ kind: "website", url: "https://pivotsolar.com", facts: [{ fact: "Installs solar.", quote: "installs residential solar" }] }],
+      check_by_hand: [
+        { url: "https://www.sos.ks.gov/business/search", why: "Asks for a human check", look_for: "Is the Kansas LLC in good standing?" },
+        { url: "https://invented.test/never-seen", why: "x", look_for: "y" },
+        { url: "https://pivotsolar.com", why: "The quote form loads but can't be run", look_for: "z" },
+      ],
+    }), pages());
+    // A page that gave a reading but still needs a person (a form that loads but can't be run) stays on the list.
+    assert.deepEqual(out.check_by_hand, [
+      { url: "https://www.sos.ks.gov/business/search", why: "Asks for a human check", look_for: "Is the Kansas LLC in good standing?" },
+      { url: "https://pivotsolar.com", why: "The quote form loads but can't be run", look_for: "z" },
+    ]);
+    // A refused page is handed over even when the model forgot to.
+    const quiet = parseOnlineReply(reply({ readings: [{ kind: "website", url: "https://pivotsolar.com", facts: [{ fact: "Installs solar.", quote: "installs residential solar" }] }] }), pages());
+    assert.equal(quiet.check_by_hand[0].url, "https://www.sos.ks.gov/business/search");
+  });
+
+  it("'not found' says what was checked", () => {
+    const out = parseOnlineReply(reply({
+      readings: [{ kind: "website", url: "https://pivotsolar.com", facts: [{ fact: "Installs solar.", quote: "installs residential solar" }] }],
+      not_found: [{ kind: "reviews", checked: "Google Maps for Pivot Solar Leawood, Yelp, BBB" }, { kind: "website", checked: "ignored: it was found" }, "google"],
+    }), pages());
+    assert.deepEqual(out.not_found_checked, { reviews: "Google Maps for Pivot Solar Leawood, Yelp, BBB" });
+    assert.ok(out.not_found.includes("google"));
+  });
+
+  it("reports the tokens and an estimated cost for the run", async () => {
+    const { lookupCost } = await import("../src/bga_copilot/case_online.js");
+    assert.equal(lookupCost({ input: 100000, output: 4000, cache_write: 0, cache_read: 0 }, 10), 0.46);
+    const s = stub([{ content: [...BLOCKS, { type: "text", text: reply({ readings: [{ kind: "website", url: "https://pivotsolar.com", facts: [{ fact: "Installs solar.", quote: "installs residential solar" }] }] }) }], stop_reason: "end_turn", usage: { input_tokens: 50000, output_tokens: 2000, server_tool_use: { web_search_requests: 4 } } }]);
+    try {
+      const j = await (await handleReadOnline(req({ contactId: "c1" }), env, { checkPassword })).json();
+      assert.deepEqual(j.usage, { input: 50000, output: 2000, cache_write: 0, cache_read: 0 });
+      assert.equal(j.cost_usd, 0.22);
+    } finally {
+      s.restore();
+    }
+  });
+
+  it("the prompt carries the evidence rules", async () => {
+    const { ONLINE_SYSTEM, MAX_FETCHES } = await import("../src/bga_copilot/case_online.js");
+    for (const rule of ["Open the page before it counts", "None found\" is not \"none exist", "Right box, right source", "Never get past a human check", "Contradictions are findings", "The business's own claims are claims"]) assert.ok(ONLINE_SYSTEM.includes(rule), rule);
+    assert.equal(MAX_FETCHES, 8);
   });
 });
