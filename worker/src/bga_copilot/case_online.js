@@ -31,6 +31,7 @@ const GOOGLE_HOST = /(^|\.)(google\.[a-z.]+|g\.page|goo\.gl|business\.site)$/i;
 const TAKEAWAY_FOR = ["capital", "marketing", "credit", "tax", "operations", "other"];
 // Kinds whose point is an address: a property record or a filing. Their street addresses stay.
 const ADDRESS_KINDS = new Set(["assets", "filing"]);
+const REVIEW_KINDS = new Set(["google", "reviews"]);
 
 const str = (v, n) => (typeof v === "string" ? v.trim().slice(0, n) : "");
 const list = (v, n) => (Array.isArray(v) ? v.slice(0, n) : []);
@@ -311,7 +312,9 @@ export function parseOnlineReply(text, pages) {
       // can't be checked, and says so.
       .filter((f) => f.fact && f.quote && (!page.opened || body.includes(squash(f.quote))))
       .filter((f) => {
-        const q = squash(f.quote);
+        // Reviews repeat word for word across sites: those count once by their words. Elsewhere short words like
+        // "Status: ACTIVE" can belong to different records, so the fact itself is part of the key.
+        const q = REVIEW_KINDS.has(kind) ? `review|${squash(f.quote)}` : `${squash(f.quote)}|${squash(f.fact)}`;
         if (seenQuotes.has(q)) return false;
         seenQuotes.add(q);
         return true;

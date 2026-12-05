@@ -274,6 +274,15 @@ describe("the business online: evidence rules", () => {
     assert.equal(out.readings.length, 1);
   });
 
+  it("the same short words on two records are two facts: an LLC and its DBA can both say ACTIVE", () => {
+    const dba = fetched("f4", "https://search.sunbiz.org/Inquiry/fictitious/2", "Fictitious name Sun Pivot. Owner Pivot Solar LLC. Status ACTIVE.");
+    const out = parseOnlineReply(reply({ readings: [
+      { kind: "filing", url: "https://search.sunbiz.org/Inquiry/detail/1", facts: [{ fact: "The LLC is active.", quote: "Status ACTIVE" }] },
+      { kind: "filing", url: "https://search.sunbiz.org/Inquiry/fictitious/2", facts: [{ fact: "The DBA Sun Pivot is active.", quote: "Status ACTIVE" }] },
+    ] }), seenPages([...SUNBIZ, ...dba]));
+    assert.equal(out.readings.length, 2);
+  });
+
   it("caps what a takeaway can claim by its page: listings, unsure matches, ownership from a filing", () => {
     const out = parseOnlineReply(reply({
       readings: [
