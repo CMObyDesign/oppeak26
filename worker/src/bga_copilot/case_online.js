@@ -333,7 +333,8 @@ export function parseOnlineReply(text, pages) {
       seenQuotes.set(q, d.page.url);
       return true;
     });
-    if (had && !d.facts.length && to) movedTo.set(normUrl(d.page.url), to);
+    // The original page's own limits travel with its takeaways (an unsure match stays a question).
+    if (had && !d.facts.length && to) movedTo.set(normUrl(d.page.url), { to, from: { grade: d.grade, match: ["sure", "likely", "unsure"].includes(d.r?.match) ? d.r.match : "unsure", kind: d.kind } });
   }
   const readings = [];
   for (const { r, page, kind, keep, grade, facts } of drafts) {
@@ -362,10 +363,12 @@ export function parseOnlineReply(text, pages) {
   const takeaways = list(p.takeaways, 6)
     .map((t) => {
       // A takeaway whose page was folded into another (its facts were repeats) rests on that page instead.
-      const u = movedTo.get(normUrl(t?.url)) ?? t?.url;
-      const r = readings.find((x) => normUrl(x.url) === normUrl(u));
-      const impact = TAKEAWAY_IMPACT.includes(t?.impact) ? t.impact : "question";
-      return { point: scrub(str(t?.point, 300)), impact: r ? capImpact(impact, r) : impact, for: TAKEAWAY_FOR.includes(t?.for) ? t.for : "other", url: r?.url ?? "" };
+      const moved = movedTo.get(normUrl(t?.url));
+      const r = readings.find((x) => normUrl(x.url) === normUrl(moved?.to ?? t?.url));
+      const asked = TAKEAWAY_IMPACT.includes(t?.impact) ? t.impact : "question";
+      // Capped by the page it now rests on, and by the page it came from: the stricter limit wins.
+      const impact = r ? capImpact(moved ? capImpact(asked, moved.from) : asked, r) : asked;
+      return { point: scrub(str(t?.point, 300)), impact, for: TAKEAWAY_FOR.includes(t?.for) ? t.for : "other", url: r?.url ?? "" };
     })
     .filter((t) => t.point && kept.has(normUrl(t.url)))
     .filter((t) => (points.has(squash(t.point)) ? false : (points.add(squash(t.point)), true)));

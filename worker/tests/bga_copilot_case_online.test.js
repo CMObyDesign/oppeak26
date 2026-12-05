@@ -275,6 +275,12 @@ describe("the business online: evidence rules", () => {
     assert.ok(!out.not_found.includes("reviews")); // found, then counted once: not "not found"
     // Its takeaway follows the fact to the page that kept it.
     assert.deepEqual(out.takeaways.map((t) => t.url), ["https://www.google.com/maps/place/Pivot+Solar"]);
+    // A takeaway from a page that may not be this business stays a question after it moves.
+    const unsure = parseOnlineReply(reply({ readings: [
+      { kind: "google", url: "https://www.google.com/maps/place/Pivot+Solar", match: "sure", facts: [{ fact: "5.0 from 4 reviews.", quote: "5.0 (4 reviews)" }] },
+      { kind: "reviews", url: "https://ecohome.test/pivot", match: "unsure", facts: [{ fact: "5.0 from 4 reviews.", quote: "5.0 (4 reviews)" }] },
+    ], takeaways: [{ point: "Strong reviews.", impact: "strength", for: "marketing", url: "https://ecohome.test/pivot" }] }), seenPages([...GOOGLE, ...dup]));
+    assert.deepEqual(unsure.takeaways.map((t) => t.impact), ["question"]);
   });
 
   it("a repeated fact stays with the strongest page, not the first one listed", () => {
