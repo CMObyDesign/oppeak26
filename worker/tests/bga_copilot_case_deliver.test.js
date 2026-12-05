@@ -1,4 +1,5 @@
 // BGA Copilot — case workspace Review and deliver (src/bga_copilot/case_deliver.js).
+import { _setCatalogForTests } from "../src/bga_copilot/services_catalog.js";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
@@ -157,6 +158,27 @@ describe("workspace challenge (five lenses and a verdict)", () => {
       assert.equal(sent.system, CHALLENGE_SYSTEM);
     } finally {
       s.restore();
+    }
+    // Catalog bias needs the real assignments: two roadmaps that differ only in an action's service differ in the request.
+    _setCatalogForTests([{ service_id: "capital", name: "Business Capital", problem_solved: "Funding." }, { service_id: "credit_repair", name: "Credit Rehab", problem_solved: "Credit." }]);
+    try {
+      const sentFor = async (service_id) => {
+        const st = stub(JSON.stringify(good));
+        try {
+          const body = { ...BODY, roadmap: { ...BODY.roadmap, actions: BODY.roadmap.actions.map((x) => ({ ...x, service_id })) } };
+          await handleWorkspaceChallenge(req("/asksolomon/case/workspace-challenge", body), env, { checkPassword });
+          return JSON.parse(st.calls.find((c) => c.url.includes("anthropic")).init.body).messages[0].content;
+        } finally {
+          st.restore();
+        }
+      };
+      const a = await sentFor("capital");
+      const b = await sentFor("credit_repair");
+      assert.notEqual(a, b);
+      assert.match(a, /A1: Pull transcripts.*service capital \(Business Capital\)/);
+      assert.match(a, /credit_repair: Credit Rehab/); // the catalog it chose from
+    } finally {
+      _setCatalogForTests(null);
     }
     assert.ok(isAllowlisted("/asksolomon/case/workspace-challenge", "POST"));
     assert.match(CHALLENGE_SYSTEM, /Skill: debt-restructure-analyzer/); // judged with the same CFO methods as the roadmap
