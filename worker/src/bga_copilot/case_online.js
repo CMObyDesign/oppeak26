@@ -320,8 +320,12 @@ export function parseOnlineReply(text, pages) {
   const found = new Set(drafts.filter((d) => d.facts.length).map((d) => d.kind));
   const seenQuotes = new Map(); // key → the page that kept it
   const movedTo = new Map(); // a page whose facts all went to another page → that page (its takeaways follow)
-  const rank = (g) => GRADES.indexOf(g);
-  for (const d of [...drafts].sort((a, b) => rank(a.grade) - rank(b.grade))) {
+  // Who keeps a repeat: first the page most surely this business, then the best-checked one. A finding about this
+  // business is never handed to a page that may be someone else's.
+  const MATCH_RANK = { sure: 0, likely: 1, unsure: 2 };
+  const matchOf = (d) => MATCH_RANK[d.r?.match] ?? 2;
+  const rank = (d) => matchOf(d) * 10 + GRADES.indexOf(d.grade);
+  for (const d of [...drafts].sort((a, b) => rank(a) - rank(b))) {
     const before = d.facts;
     const dests = new Set();
     const keys = [];

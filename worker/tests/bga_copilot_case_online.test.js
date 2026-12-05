@@ -294,6 +294,13 @@ describe("the business online: evidence rules", () => {
       { kind: "reviews", url: "https://yelp.test/pivot", match: "sure", facts: [{ fact: "Missed appointments.", quote: "Missed two appointments." }, { fact: "5.0 from 4 reviews.", quote: "5.0 (4 reviews)" }] },
     ], takeaways: [{ point: "Reviews mention missed appointments.", impact: "risk", for: "operations", url: "https://yelp.test/pivot" }] }), seenPages([...GOOGLE, ...split, ...third]));
     assert.deepEqual(spread.takeaways.map((t) => t.url), ["https://yelp.test/pivot"]);
+    // A repeat stays with the page that is surely this business, even when a page that may not be is listed first.
+    const other = fetched("f1b", "https://maps.example.test/pivot-energy", "Pivot Energy. Permanently closed.");
+    const mixed = parseOnlineReply(reply({ readings: [
+      { kind: "reviews", url: "https://maps.example.test/pivot-energy", match: "unsure", facts: [{ fact: "Closed.", quote: "Permanently closed." }] },
+      { kind: "google", url: "https://www.google.com/maps/place/Pivot+Solar", match: "sure", facts: [{ fact: "Closed.", quote: "Permanently closed." }] },
+    ], takeaways: [{ point: "Google marks it closed.", impact: "risk", for: "marketing", url: "https://www.google.com/maps/place/Pivot+Solar" }] }), seenPages([...GOOGLE, ...other]));
+    assert.deepEqual(mixed.takeaways.map((t) => [t.url, t.impact]), [["https://www.google.com/maps/place/Pivot+Solar", "risk"]]);
   });
 
   it("a repeated fact stays with the strongest page, not the first one listed", () => {
