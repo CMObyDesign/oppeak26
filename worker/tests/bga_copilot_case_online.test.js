@@ -493,16 +493,32 @@ describe("the business online: identity and standing", () => {
     assert.equal(id({ timeline: [{ date: "2022", event: "Review.", url: GOOGLE, quote: "2022" }, { date: "10/05/2026", event: "Filed.", url: SUNBIZ, quote: "Filed 10/05/2026" }], reading: "thriving" }).reading, "unclear");
   });
 
+  it("a long timeline keeps when it started, the newest activity, and an opened page for the reading", () => {
+    const old = Array.from({ length: 13 }, (_, i) => ({ date: String(2000 + i), event: `Listed ${2000 + i}.`, url: LISTED, quote: "Kansas" }));
+    const out = id({ timeline: [...old, { date: "1999", event: "Formed.", url: LISTED, quote: "Kansas" }, { date: "10/05/2026", event: "Florida filing.", url: SUNBIZ, quote: "Filed 10/05/2026" }], reading: "restart", reading_why: "Quiet, then a new filing." });
+    assert.equal(out.timeline.length, 12);
+    assert.equal(out.timeline[0].date, "1999");
+    assert.equal(out.timeline.at(-1).date, "10/05/2026");
+    assert.equal(out.reading, "restart");
+    // Only listings among the newest: the newest opened page still comes in.
+    const many = Array.from({ length: 14 }, (_, i) => ({ date: String(2010 + i), event: `Listed ${2010 + i}.`, url: LISTED, quote: "Kansas" }));
+    const kept = id({ timeline: [{ date: "2005", event: "Review on Google.", url: GOOGLE, quote: "2022" }, ...many], reading: "going_concern" });
+    assert.equal(kept.timeline.length, 12);
+    assert.ok(kept.timeline.some((t) => t.grade !== "listing"));
+    assert.equal(kept.reading, "going_concern");
+  });
+
   it("a licence is 'none found' only after an opened search, and 'found' only with the board's words", () => {
     const out = id({
       licenses: [
-        { state: "Florida", board: "DBPR Construction Industry Licensing Board", required: "state", found: "no", url: DBPR, note: "Searched organization name Pivot Solar" },
+        { state: "Florida", board: "DBPR Construction Industry Licensing Board", required: "state", found: "no", url: DBPR, quote: "0 records found for Pivot Solar", note: "Searched organization name Pivot Solar" },
+        { state: "Florida", board: "DBPR, form only", required: "state", found: "no", url: DBPR, note: "Opened the form" },
         { state: "Kansas", board: "Local city or county", required: "local", found: "no", note: "Not searched" },
         { state: "Florida", board: "DBPR", required: "state", found: "yes", url: DBPR, quote: "License CVC57012 active" },
         { state: "Missouri", board: "", required: "maybe", found: "sure", url: "https://made.up/mo" },
       ],
     });
-    assert.deepEqual(out.licenses.map((l) => [l.state, l.required, l.found, l.grade]), [["Florida", "state", "no", "official"], ["Kansas", "local", "not_checked", ""], ["Florida", "state", "not_checked", "official"], ["Missouri", "unknown", "not_checked", ""]]);
+    assert.deepEqual(out.licenses.map((l) => [l.state, l.required, l.found, l.grade]), [["Florida", "state", "no", "official"], ["Florida", "state", "not_checked", "official"], ["Kansas", "local", "not_checked", ""], ["Florida", "state", "not_checked", "official"], ["Missouri", "unknown", "not_checked", ""]]);
   });
 
   it("same-name businesses rest on a page the tools returned, and carry no contact details", () => {

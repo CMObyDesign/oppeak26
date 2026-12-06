@@ -170,7 +170,7 @@ When you are done, reply with JSON only:
   "timeline":[{"date":"<date as the page shows it>","event":"<what happened>","url":"<the page>","quote":"<exact words>"}],
   "reading":"going_concern|new|restart|unclear","reading_why":"<one sentence naming the dates>",
   "licenses":[{"state":"<state>","board":"<licensing board>","required":"state|local|none|unknown","found":"yes|no|not_checked",
-    "url":"<the board search or record you opened>","quote":"<exact words when found>","note":"<what was searched>"}]},
+    "url":"<the board search or record you opened>","quote":"<exact words showing the licence, or showing the search found none>","note":"<what was searched>"}]},
  "summary":"<two short sentences, at most 60 words: how this business shows up online (and any owned property with equity), and the one thing the advisor should ask about>",
  "takeaways":[{"point":"<one short sentence an advisor can act on>","impact":"strength|risk|opportunity|question","for":"capital|marketing|credit|tax|operations|other","url":"<the url of the reading it rests on>"}]}
 
@@ -480,6 +480,18 @@ export function dateKey(v) {
   return +y[1] * 10000 + (mi + 1) * 100 + (d ? +d[1] : 0);
 }
 
+/**
+ * At most 12 events, oldest first. Too many: the oldest stays (when it started) with the newest (what it does now),
+ * and one from an opened page is kept so the reading still has its trail.
+ */
+export function keepTimeline(events, max = 12) {
+  if (events.length <= max) return events;
+  let pick = [events[0], ...events.slice(-(max - 1))];
+  const opened = [...events].reverse().find((e) => e.grade !== "listing");
+  if (opened && !pick.includes(opened)) pick = [events[0], opened, ...events.slice(-(max - 2))];
+  return pick.sort((a, b) => a.k - b.k);
+}
+
 /** Whether an opened page shows an address or phone. Phones match on their digits, addresses on the street line. */
 export function shows(page, type, value) {
   if (!page?.opened || page.unreadable) return false;
@@ -556,7 +568,7 @@ export function parseIdentity(raw, pages) {
     .slice(0, 5);
 
   // Dated events only, oldest first, each on its page.
-  const timeline = list(p.timeline, 16)
+  const events = list(p.timeline, 16)
     .map((t) => {
       const page = at(t?.url);
       const date = scrub(str(t?.date, 40));
@@ -565,9 +577,8 @@ export function parseIdentity(raw, pages) {
       return page && k && event && quoted(page, str(t?.quote, 300)) ? { date, event, url: page.url, grade: gradeOf(page, t?.grade), k } : null;
     })
     .filter(Boolean)
-    .sort((a, b) => a.k - b.k)
-    .slice(0, 12)
-    .map(({ k, ...t }) => t);
+    .sort((a, b) => a.k - b.k);
+  const timeline = keepTimeline(events).map(({ k, ...t }) => t);
   // A reading needs a trail: two dated events or more, at least one from a page that was opened.
   const trail = timeline.length >= 2 && timeline.some((t) => t.grade !== "listing");
   const reading = trail && STANDING_READINGS.includes(p.reading) ? p.reading : "unclear";
@@ -581,7 +592,8 @@ export function parseIdentity(raw, pages) {
       let found = LIC_FOUND.includes(l?.found) ? l.found : "not_checked";
       // Found needs the board's page, opened, carrying the words. None found needs a search that was opened.
       if (found === "yes" && !(page?.opened && quoted(page, str(l?.quote, 300)))) found = "not_checked";
-      if (found === "no" && !page?.opened) found = "not_checked";
+      // A search form that loaded but wasn't run shows no results either: the words that say none were found are needed.
+      if (found === "no" && !(page?.opened && quoted(page, str(l?.quote, 300)))) found = "not_checked";
       return { state, board, required: LIC_REQUIRED.includes(l?.required) ? l.required : "unknown", found, url: page?.url ?? "", grade: page ? gradeOf(page, l?.grade) : "", note: scrub(str(l?.note, 200)) };
     })
     .filter(Boolean)
