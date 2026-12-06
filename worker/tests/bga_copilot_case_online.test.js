@@ -452,6 +452,24 @@ describe("the business online: identity and standing", () => {
     );
   });
 
+  it("addresses on one street line in different cities, ZIP codes or suites stay separate rows", async () => {
+    const { sameAddress, phoneKey } = await import("../src/bga_copilot/case_online.js");
+    assert.equal(sameAddress("123 Main St, Miami, FL 33101", "123 Main St, Orlando, FL 32801"), false);
+    assert.equal(sameAddress("123 Main St, FL 33101", "123 Main St, FL 32801"), false);
+    assert.equal(sameAddress("11184 Antioch Rd, Suite 152, Overland Park, KS", "11184 Antioch Rd, Suite 160, Overland Park, KS"), false);
+    assert.equal(sameAddress("5003 W 112th St, Leawood, KS 66211", "5003 W. 112th St., Leawood"), true);
+    assert.equal(sameAddress("5003 W 112th St, KS 66211", "5003 W 112th St, Leawood, KS 66211"), true);
+    assert.equal(phoneKey("(913) 210-5120 ext. 123"), "9132105120");
+    const two = parseOnlineReply(reply({ readings: [], identity: { contacts: [
+      { type: "address", value: "123 Main St, Miami, FL", where: [{ url: "https://a.test/" }] },
+      { type: "address", value: "123 Main St, Orlando, FL", where: [{ url: "https://b.test/" }] },
+    ] } }), seenPages([...fetched("m1", "https://a.test/", "Visit 123 Main St, Miami, FL."), ...fetched("m2", "https://b.test/", "Visit 123 Main St, Orlando, FL.")])).identity;
+    assert.deepEqual(two.contacts.map((c) => [c.value, c.where.map((w) => w.url)]), [["123 Main St, Miami, FL", ["https://a.test/"]], ["123 Main St, Orlando, FL", ["https://b.test/"]]]);
+    // A phone with an extension still matches the page that shows it.
+    const ext = parseOnlineReply(reply({ readings: [], identity: { contacts: [{ type: "phone", value: "(913) 210-5120 ext. 123", where: [{ url: "https://a.test/" }] }] } }), seenPages(fetched("m3", "https://a.test/", "Call (913) 210-5120 ext. 123 today."))).identity;
+    assert.equal(ext.contacts.length, 1);
+  });
+
   it("the timeline runs oldest first, dated events only, and a reading needs a trail", () => {
     const out = id({
       timeline: [

@@ -442,6 +442,28 @@ const LIC_REQUIRED = ["state", "local", "none", "unknown"];
 const LIC_FOUND = ["yes", "no", "not_checked"];
 const digits = (v) => String(v).replace(/\D/g, "");
 const addrKey = (v) => String(v).toLowerCase().replace(/[.,#]/g, " ").replace(/\s+/g, " ").trim();
+// A phone's own ten digits, with any extension taken off first ("(913) 210-5120 ext. 12").
+export const phoneKey = (v) => digits(String(v).replace(/\s*(?:,\s*)?(?:ext\.?|extension|x)\s*\d+\s*$/i, "")).slice(-10);
+const UNIT = /\b(?:suite|ste|unit|apt|#)\s*\.?\s*#?\s*([a-z0-9-]+)/i;
+/** An address in parts: the street line, the suite or unit, the city and the ZIP code (each empty when not given). */
+export function addrParts(v) {
+  const parts = String(v).split(",").map((x) => x.trim()).filter(Boolean);
+  const unit = (String(v).match(UNIT)?.[1] ?? "").toLowerCase();
+  const street = addrKey((parts[0] ?? "").replace(UNIT, ""));
+  const rest = parts.slice(1).filter((x) => !UNIT.test(x));
+  const first = addrKey(rest[0] ?? "");
+  // The city is the first part after the street that isn't only a state and ZIP code.
+  const city = first && !/^[a-z]{2}( \d{5}(-\d{4})?)?$/.test(first) && !/^\d/.test(first) ? first : "";
+  const zip = parts.slice(1).join(" ").match(/\b\d{5}\b/)?.[0] ?? "";
+  return { street, unit, city, zip };
+}
+/** Two spellings of one address: the same street and suite, and the same city and ZIP wherever both give one. */
+export function sameAddress(a, b) {
+  const x = addrParts(a);
+  const y = addrParts(b);
+  const agree = (p, q) => !p || !q || p === q;
+  return x.street === y.street && x.unit === y.unit && agree(x.city, y.city) && agree(x.zip, y.zip);
+}
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 
 /** A sortable number for a date as a page writes it ("2021", "June 2021", "10/05/2026", "April 23, 2024"). 0 without a year. */
@@ -462,10 +484,10 @@ export function dateKey(v) {
 export function shows(page, type, value) {
   if (!page?.opened || page.unreadable) return false;
   if (type === "phone") {
-    const want = digits(value).slice(-10);
-    return want.length === 10 && (String(page.text).match(PHONE) || []).some((m) => digits(m).slice(-10) === want);
+    const want = phoneKey(value);
+    return want.length === 10 && (String(page.text).match(PHONE) || []).some((m) => phoneKey(m) === want);
   }
-  const street = addrKey(String(value).split(",")[0]);
+  const street = addrKey(String(value).split(",")[0].replace(UNIT, ""));
   return street.length >= 6 && /\d/.test(street) && /[a-z]/.test(street) && addrKey(page.text).includes(street);
 }
 
@@ -513,8 +535,9 @@ export function parseIdentity(raw, pages) {
     const type = c?.type === "phone" || c?.type === "address" ? c.type : "";
     const value = scrub(str(c?.value, 160), true);
     if (!type || !value) continue;
-    const key = type === "phone" ? digits(value).slice(-10) : addrKey(value.split(",")[0]);
-    const row = contacts.find((x) => x.type === type && x.key === key) ?? { type, key, value, where: [] };
+    // Two spellings of one number or address are one row. Different cities, ZIP codes or suites are not.
+    const same = (x) => x.type === type && (type === "phone" ? x.key === phoneKey(value) : sameAddress(x.value, value));
+    const row = contacts.find(same) ?? { type, key: type === "phone" ? phoneKey(value) : "", value, where: [] };
     for (const w of list(c?.where, 8)) {
       const page = at(w?.url);
       if (!page || !shows(page, type, value) || row.where.some((x) => normUrl(x.url) === normUrl(page.url))) continue;
