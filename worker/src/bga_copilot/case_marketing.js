@@ -11,7 +11,7 @@
 import { isBgaCase, NOT_A_BGA_CASE } from "./bga_case.js";
 import { fetchGhlContact, json } from "./case_handlers.js";
 import { MARKETING_SIGNALS } from "./signals.js";
-import { callOnce, cleanOnlineBody, finalText, gradeOf, hostKind, lookupCost, lookupFacts, normUrl, scrub, scrubContacts, seenPages, squash } from "./case_online.js";
+import { callOnce, cleanOnlineBody, noIds, finalText, gradeOf, hostKind, lookupCost, lookupFacts, normUrl, scrub, scrubContacts, seenPages, squash } from "./case_online.js";
 
 export const MAX_SEARCHES = 8;
 export const MAX_FETCHES = 10;
@@ -49,7 +49,7 @@ export function cleanMarketingBody(body) {
     ...base,
     known_pages: list(h.known_pages, 10).map(web).filter(Boolean),
     // A value carrying an identifier is dropped, not cleaned.
-    known_contacts: list(h.known_contacts, 10).map((c) => str(c, 160)).filter((c) => c && scrub(c, true) === c && !/\b(ssn|social security|dob|date of birth|born)\b/i.test(c)),
+    known_contacts: list(h.known_contacts, 10).map((c) => str(c, 160)).filter((c) => c && noIds(c) === c && scrub(c, true) === c),
   };
 }
 

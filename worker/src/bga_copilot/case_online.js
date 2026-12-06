@@ -59,7 +59,7 @@ export function cleanOnlineBody(body) {
 }
 
 /** Drops any hint that carries an identifier rather than trying to clean it. */
-const noIds = (t) => (/\d{3}[- ]?\d{2}[- ]?\d{4}|\b(ssn|social security|dob|date of birth|born)\b/i.test(t) || redact(t) !== t ? "" : t);
+export const noIds = (t) => (/\d{3}[- ]?\d{2}[- ]?\d{4}|\b(ssn|social security|dob|date of birth|born)\b/i.test(t) || redact(t) !== t ? "" : t);
 /** Just the owner's name: "Brandon M. Trotter, 100% owner, DOB …" → "Brandon M. Trotter". */
 export function ownerName(v) {
   const first = str(v, 200).split(/[,;(\n]| - | – /)[0].trim();

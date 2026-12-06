@@ -140,9 +140,9 @@ describe("the marketing review", () => {
   });
 
   it("takes the pages and contacts the portal already has, links and business details only", () => {
-    const c = cleanMarketingBody({ contactId: "c1", hints: { known_pages: [SITE, "javascript:alert(1)"], known_contacts: ["(913) 210-5120", "SSN 123-45-6789"] } });
+    const c = cleanMarketingBody({ contactId: "c1", hints: { known_pages: [SITE, "javascript:alert(1)"], known_contacts: ["(913) 210-5120", "SSN 123-45-6789", "123456789", "routing 021000021", "account 123456789012", "11184 Antioch Rd, Suite 152"] } });
     assert.deepEqual(c.known_pages, [SITE]);
-    assert.deepEqual(c.known_contacts, ["(913) 210-5120"]);
+    assert.deepEqual(c.known_contacts, ["(913) 210-5120", "11184 Antioch Rd, Suite 152"]);
     const text = marketingRequest({ business_name: "Pivot Solar" }, c);
     assert.ok(text.includes(SITE) && text.includes("(913) 210-5120"));
   });
