@@ -1,33 +1,46 @@
 # CFO By Design · Solomon Skills
 
 ```
-PARTIAL RUNTIME WIRING
+RUNTIME WIRING
 
-Five CFO skills are WIRED into the $47 Full Diagnostic at "diagnose" depth
-via the `## Diagnose (what Solomon applies at $47 depth)` section of each
-SKILL.md. The generator at scripts/build-skill-bundle.mjs produces
-worker/src/generated/skill_bundle.js, which worker/src/index.js imports and
-splices into TIER_GUIDE.paid_47. The paid_47_skill_bundle_sync.test.js
-test fails if the bundle drifts from the source `## Diagnose` sections.
+CFO skills are now WIRED into Solomon at every paid tier and in the BGA
+copilot. Editing a SKILL.md changes production behavior after the matching
+generator runs.
 
-Wired at diagnose depth for $47 (edits to the `## Diagnose` section of
-these files DO change production behavior after the generator runs):
-- cash-flow-forecaster
-- debt-restructure-analyzer
-- tax-resolution-intake
-- industry-benchmarker
-- financial-statement-analyzer  (only when uploaded documents are present)
+$47 Full Diagnostic — 5 skills at "diagnose" depth
+  Each SKILL.md's `## Diagnose (what Solomon applies at $47 depth)` section
+  is extracted by scripts/build-skill-bundle.mjs into
+  worker/src/generated/skill_bundle.js. worker/src/paid47_skills.js renders
+  the DIAGNOSTIC DISCIPLINE section that worker/src/index.js splices into
+  TIER_GUIDE.paid_47. The paid_47_skill_bundle_sync.test.js test fails if
+  the bundle drifts from the source `## Diagnose` sections.
+  Wired: cash-flow-forecaster, debt-restructure-analyzer,
+         tax-resolution-intake, industry-benchmarker,
+         financial-statement-analyzer (only when uploaded documents exist).
+  Never at $47: proposal-drafter (strategist only), meeting-notes-extractor
+         (needs a transcript).
 
-NOT wired (edits do not change production behavior):
-- meeting-notes-extractor, proposal-drafter: never at $47; strategist-only
-  or BGA-only by policy.
+$297 BGA Part 1 — all 7 CFO skills at full-body depth
+  Each SKILL.md's full body (minus frontmatter and status banner) is bundled
+  by worker/scripts/bundle-skills.mjs into worker/src/bga_copilot/skills_bundle.js.
+  worker/src/paid297_skills.js renders the CFO BY DESIGN STRATEGIST
+  DISCIPLINES section that worker/src/index.js splices into
+  TIER_GUIDE.paid_297. The bga_skills.test.js test fails if the bundle
+  drifts; paid_297_skills_wiring.test.js pins the splice and path map.
+  Conditional gates stated inline: financial-statement-analyzer applies only
+  when uploaded documents exist; meeting-notes-extractor is used pre-call
+  only to mine opener-grade language from the narrative; proposal-drafter
+  never emits a proposal in Part 1 (Liz's approval gate).
+
+BGA copilot steps (read_doc / base / roadmap / call_notes) — subsets of
+  the 7 skills per worker/src/bga_copilot/skills.js (PR #206).
+
+NOT wired:
 - review-response-reputation, taste-skill: outside the CFO core.
-- The rest of each wired SKILL.md (persona, workflow, full triggers,
-  artifacts) is Phase-2 target depth, NOT yet wired at $297 or BGA.
 
 Production financial reasoning also comes from:
 - ASSESSMENT_RUBRIC
-- TIER_GUIDE (now including the 5 skills' diagnose sections for paid_47)
+- TIER_GUIDE (now including the skill sections for paid_47 and paid_297)
 - buildPrompt()
 - deterministic facts / derived metrics
 - structured output schema / renderer
@@ -65,14 +78,14 @@ taste-skill                     experimental      experimental      experimental
 
 ## Important
 
-The $47 column of this matrix is **live** for the five CFO skills listed in
-the banner above: their `## Diagnose` sections ship inside TIER_GUIDE.paid_47.
-Every other cell (free, BGA, and the deeper modes for the five wired skills
-at $297) is **policy design only** until a production loader and enforcement
-layer are implemented for those tiers.
+The $47 and BGA columns of this matrix are **live**: the five $47 skills
+ship their `## Diagnose` sections inside TIER_GUIDE.paid_47, and all seven
+CFO skills ship their full body inside TIER_GUIDE.paid_297 (BGA Part 1) and
+the relevant BGA copilot step prompts. The free column is **policy design
+only** until a production loader and enforcement layer land for that tier.
 
 See [`/prompts/PAID_47_RUNTIME_SPEC.md`](../prompts/PAID_47_RUNTIME_SPEC.md)
-for the $47 Full Diagnostic reference spec, and the per-tier specs in
-`/prompts/` for the others.
+and [`/prompts/PAID_297_RUNTIME_SPEC.md`](../prompts/PAID_297_RUNTIME_SPEC.md)
+for the tier reference specs, and the other per-tier specs in `/prompts/`.
 
 See [`worker/src/bga_copilot/`](../worker/src/bga_copilot/) for the equivalent shipped tooling — deterministic modules with their own test files that cover the BGA-specific workflow (document extraction, verified-financial writes, roadmap generation, service matching, prep brief, challenge, call-decisions extraction, pre-send QA, and approve-and-send).

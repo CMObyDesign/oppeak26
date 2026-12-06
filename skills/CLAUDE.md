@@ -1,40 +1,47 @@
 # CFO ByDesign Skills
 
-> **Status: FIVE SKILLS WIRED AT DIAGNOSE DEPTH FOR THE $47 FULL DIAGNOSTIC.**
+> **Status: CFO SKILLS WIRED AT $47 AND $297 (plus the BGA copilot).**
 >
-> `worker/src/index.js` imports `worker/src/generated/skill_bundle.js`
-> and splices the five wired skills' `## Diagnose` sections into
+> **$47 Full Diagnostic (diagnose depth):**
+> `worker/src/paid47_skills.js` imports
+> `worker/src/generated/skill_bundle.js` and renders the DIAGNOSTIC
+> DISCIPLINE section that `worker/src/index.js` splices into
 > `TIER_GUIDE.paid_47`. The bundle is produced by
-> `scripts/build-skill-bundle.mjs` from each `skills/<id>/SKILL.md`, and
-> the `paid_47_skill_bundle_sync.test.js` test fails if the committed
-> bundle drifts from source.
->
-> Wired at diagnose depth for $47 (edits to the `## Diagnose` section of
-> these files DO change production behavior after the generator runs):
+> `scripts/build-skill-bundle.mjs` from each wired skill's `## Diagnose`
+> section; `paid_47_skill_bundle_sync.test.js` fails on drift. Wired:
 > `cash-flow-forecaster`, `debt-restructure-analyzer`,
 > `tax-resolution-intake`, `industry-benchmarker`,
 > `financial-statement-analyzer` (docs-only).
 >
-> Not wired: `meeting-notes-extractor`, `proposal-drafter`,
-> `review-response-reputation`, `taste-skill`.
+> **$297 BGA Part 1 (full-body depth):**
+> `worker/src/paid297_skills.js` imports
+> `worker/src/bga_copilot/skills_bundle.js` (produced by
+> `worker/scripts/bundle-skills.mjs`) and renders the CFO BY DESIGN
+> STRATEGIST DISCIPLINES section that `worker/src/index.js` splices
+> into `TIER_GUIDE.paid_297`. Wired: all seven CFO skills. Conditional
+> gates stated inline: `financial-statement-analyzer` (docs-only),
+> `meeting-notes-extractor` (narrative-mining only pre-call),
+> `proposal-drafter` (shape-of-work awareness only — never emits a
+> proposal in Part 1).
 >
-> The rest of each wired SKILL.md (persona, workflow, full triggers,
-> artifacts) is Phase-2 target depth, not yet wired at $297 or BGA.
+> **BGA copilot steps** (`read_doc`, `base`, `roadmap`, `call_notes`):
+> subsets of the seven skills per
+> `worker/src/bga_copilot/skills.js` (PR #206).
 >
-> The equivalent BGA live tooling is in `worker/src/bga_copilot/*`:
-> document extraction, verified-financial writes, roadmap generation,
-> service matching, prep brief, challenge, call-decisions extraction,
-> pre-send QA, and approve-and-send.
+> Not wired: `review-response-reputation`, `taste-skill` (outside the
+> CFO core).
 
 ---
 
-Skills the Solomon SWOT Engine loads (at $47) or will load (at $297 / BGA) to produce CFO-grade outputs. Each skill is a workflow contract: when to load, what to ask for, how to act, what to return.
+Skills the Solomon SWOT Engine loads to produce CFO-grade outputs. Each skill is a workflow contract: when to load, what to ask for, how to act, what to return.
 
 ## When to load which skill by path
 
 Customer-facing paths are `rehab`, `needs-attention`, `growth` (Liz's Dec-4 decision folded the former `urgent` into `needs-attention`; `strong` is covered under `growth`).
 
-| Path | Skills loaded at $47 (diagnose depth) |
+### $47 Full Diagnostic (diagnose depth)
+
+| Path | Skills loaded |
 |---|---|
 | `rehab` | debt-restructure-analyzer, tax-resolution-intake, cash-flow-forecaster, financial-statement-analyzer¹ |
 | `needs-attention` | cash-flow-forecaster, debt-restructure-analyzer, financial-statement-analyzer¹ |
@@ -43,6 +50,16 @@ Customer-facing paths are `rehab`, `needs-attention`, `growth` (Liz's Dec-4 deci
 ¹ `financial-statement-analyzer` applies on every path but ONLY when the intake supplied uploaded documents. Otherwise it is skipped (not pretended).
 
 At $47, `proposal-drafter` and `meeting-notes-extractor` are NEVER loaded. They are strategist / BGA capabilities.
+
+### $297 BGA Part 1 (full-body depth)
+
+All seven CFO skills load on every path, in the priority order shown below. Conditional gates stated inline in the prompt — `financial-statement-analyzer` requires uploaded documents; `meeting-notes-extractor` mines the pre-call narrative only; `proposal-drafter` never emits a proposal in Part 1 (Liz's approval gate).
+
+| Path | Skills loaded (priority order) |
+|---|---|
+| `rehab` | debt-restructure-analyzer, tax-resolution-intake, cash-flow-forecaster, financial-statement-analyzer, industry-benchmarker, meeting-notes-extractor, proposal-drafter |
+| `needs-attention` | cash-flow-forecaster, debt-restructure-analyzer, financial-statement-analyzer, industry-benchmarker, tax-resolution-intake, meeting-notes-extractor, proposal-drafter |
+| `growth` | cash-flow-forecaster, industry-benchmarker, financial-statement-analyzer, debt-restructure-analyzer, tax-resolution-intake, meeting-notes-extractor, proposal-drafter |
 
 ## Skill index
 

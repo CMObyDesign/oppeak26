@@ -107,6 +107,7 @@ import { handleReadOnline } from "./bga_copilot/case_online.js";
 import { handleStaffAsk } from "./staff_ask.js";
 import { bgaStatusUpdate } from "./bga_status.js";
 import { PAID_47_SKILLS_SECTION } from "./paid47_skills.js";
+import { PAID_297_SKILLS_SECTION } from "./paid297_skills.js";
 
 // Versioning for canonical records (Phase 1 architecture — see
 // docs/SOLOMON_ARCHITECTURE.md and docs/CLOUDFLARE_DATA_MODEL.md). Each
@@ -1986,6 +1987,8 @@ This tier should go beyond diagnosis. It should clarify:
 - what still requires strategist judgment.
 
 Do not manufacture financial impact, distress, or certainty unsupported by the evidence.
+
+${PAID_297_SKILLS_SECTION}
 
 Customer-facing classification may ONLY be: growth, needs-attention, or rehab.`,
 };
