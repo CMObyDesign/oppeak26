@@ -315,7 +315,7 @@ export const scrub = (t, keepRecord = false) =>
     ? SSN_ONLY(t).replace(EMAIL, "[email removed]")
     : redact(String(t)).replace(EMAIL, "[email removed]").replace(PHONE, "[phone removed]").replace(STREET, "[address removed]");
 
-const squash = (s) => String(s).toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, " ").trim();
+export const squash = (s) => String(s).toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, " ").trim();
 
 export function parseOnlineReply(text, pages) {
   const start = text.indexOf("{");
@@ -625,6 +625,11 @@ const hostOf = (u) => {
     return "";
   }
 };
+/** "google" for a Google profile host, "social" for a social network, else "". */
+export function hostKind(url) {
+  const h = hostOf(url);
+  return SOCIAL_HOST.test(h) ? "social" : GOOGLE_HOST.test(h) ? "google" : "";
+}
 /** A page fills only the box its host belongs to: Facebook is social, a Google page is the Google profile. */
 export function rightBox(kind, url) {
   const h = hostOf(url);
@@ -651,7 +656,7 @@ export function capImpact(impact, r) {
 
 // ---- handler ----------------------------------------------------------------------------------
 
-async function callOnce(env, fetchImpl, body) {
+export async function callOnce(env, fetchImpl, body) {
   let res;
   try {
     res = await fetchImpl("https://api.anthropic.com/v1/messages", {

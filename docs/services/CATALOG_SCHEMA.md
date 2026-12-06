@@ -194,7 +194,14 @@ touches `worker/data/service_catalog.json`.
         "takes_electronic_payments",
         "weak_online_presence",
         "nonprofit_status_or_grant_need",
-        "coverage_review_due"
+        "coverage_review_due",
+        "google_profile_closed_or_missing",
+        "no_recent_reviews",
+        "no_lead_capture",
+        "name_address_mismatch",
+        "unbacked_marketing_claims",
+        "missing_consent_wording",
+        "name_confusion"
       ],
       "description": "The canonical signal vocabulary from §4.1. Append-only: new signals require a schema PR that adds the enum entry AND lands a `match_services` detector AND a regression test in the same diff."
     },
