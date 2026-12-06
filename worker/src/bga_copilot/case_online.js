@@ -13,8 +13,9 @@ import { isBgaCase, NOT_A_BGA_CASE } from "./bga_case.js";
 import { fetchGhlContact, json } from "./case_handlers.js";
 import { redact } from "./case_roadmap.js";
 
-export const MAX_SEARCHES = 10;
-export const MAX_FETCHES = 8; // a claim counts only from a page that was opened, so more pages get opened
+// Identity and standing (state records, licence boards, same-name checks) runs in the same lookup: a few more of each.
+export const MAX_SEARCHES = 13;
+export const MAX_FETCHES = 11; // a claim counts only from a page that was opened, so more pages get opened
 const MAX_ROUNDS = 3; // the first request plus up to two pause_turn continuations
 export const ONLINE_KINDS = ["website", "google", "reviews", "social", "filing", "assets", "news", "other"];
 // The kinds every lookup looks for (news and other are extras).
@@ -104,6 +105,21 @@ Growth Analysis. Use web search and web fetch to find, for THIS business only:
   then use what search results show, and end the summary with "Check <county site> by hand for property."
 - news: press, awards, lawsuits, licences or permits.
 
+Identity and standing (do this first; it decides how everything else reads):
+- Every state registration: the home-state record and each foreign registration in another state, plus DBAs. For
+  each: the state, the name on the record, home or foreign, the status as the record says it, the filing date,
+  the registered agent, the people listed (members, managers, officers), the last annual report, and any rejected,
+  pending or amended filings with their dates. Open the state's own registry page where you can.
+- Every address and phone number the business uses, and every page that shows each one.
+- Other businesses with the same or a near name that a customer or lender could mix up with this one.
+- A timeline of dated events: formed, first and newest reviews, last social post, website launch or copyright
+  year, newest filing. Then one reading: "going_concern" (steady activity up to recent months), "new" (formed in
+  about the last year, no older trail), "restart" (an older trail that went quiet, then new activity or a new
+  filing), or "unclear". Say why in one sentence that names the dates.
+- Licences: which board licenses this industry in each state the business works in, whether it is a state or a
+  local licence, and whether the board's search shows one under the business name. "no" only after you ran the
+  board's search and it showed none; if the search can't be run, put it in check_by_hand and use "not_checked".
+
 Evidence rules (they decide what counts):
 1. Open the page before it counts. Use web fetch on every page a finding rests on: the website's Home, About,
    Contact and legal pages, the state filing, the Google profile, the social pages. A page seen only in search
@@ -144,6 +160,17 @@ When you are done, reply with JSON only:
   "facts":[{"fact":"<one plain sentence>","quote":"<exact words>"}]}],
  "not_found":[{"kind":"<kind you looked for and could not find>","checked":"<what you searched or opened, in a few words>"}],
  "check_by_hand":[{"url":"<the page the advisor should open>","why":"<blocked, human check, or search form>","look_for":"<what to note there>"}],
+ "identity":{"legal_name":"<as on the home-state record>","dbas":["<name>"],"home_state":"<state>",
+  "registrations":[{"state":"<state>","name":"<name on the record>","kind":"home|foreign|dba|other","status":"<as the record says>",
+    "filed":"<date>","agent":"<registered agent>","people":["<name and title>"],"annual_report":"<last filed, or none>",
+    "filings":[{"what":"rejected|pending|amended|other","date":"<date>","note":"<document number or what it was>"}],
+    "url":"<the record's url>","grade":"official|opened|mirror","quote":"<exact words from the record>"}],
+  "contacts":[{"type":"address|phone","value":"<as the page shows it>","where":[{"url":"<page that shows it>","label":"<e.g. Contact page, Google profile, state filing>"}]}],
+  "same_name":[{"name":"<the other business>","url":"<its page>","area":"<where it works>","why":"<why it could be mixed up>"}],
+  "timeline":[{"date":"<date as the page shows it>","event":"<what happened>","url":"<the page>","quote":"<exact words>"}],
+  "reading":"going_concern|new|restart|unclear","reading_why":"<one sentence naming the dates>",
+  "licenses":[{"state":"<state>","board":"<licensing board>","required":"state|local|none|unknown","found":"yes|no|not_checked",
+    "url":"<the board search or record you opened>","quote":"<exact words when found>","note":"<what was searched>"}]},
  "summary":"<two short sentences, at most 60 words: how this business shows up online (and any owned property with equity), and the one thing the advisor should ask about>",
  "takeaways":[{"point":"<one short sentence an advisor can act on>","impact":"strength|risk|opportunity|question","for":"capital|marketing|credit|tax|operations|other","url":"<the url of the reading it rests on>"}]}
 
@@ -404,7 +431,156 @@ export function parseOnlineReply(text, pages) {
   }
   for (const [, b] of pages.blocked ?? []) hand(b.url, "The page refused an automated read", "", false);
   // The summary is the model's own words: kept only when something it found passed the checks.
-  return { readings, not_found, not_found_checked, check_by_hand: check_by_hand.slice(0, 8), summary: readings.length ? scrub(str(p.summary, 1200)) : "", takeaways };
+  return { readings, not_found, not_found_checked, check_by_hand: check_by_hand.slice(0, 8), summary: readings.length ? scrub(str(p.summary, 1200)) : "", takeaways, identity: parseIdentity(p.identity, pages) };
+}
+
+// ---- identity and standing --------------------------------------------------------------------
+
+const REG_KINDS = ["home", "foreign", "dba", "other"];
+export const STANDING_READINGS = ["going_concern", "new", "restart", "unclear"];
+const LIC_REQUIRED = ["state", "local", "none", "unknown"];
+const LIC_FOUND = ["yes", "no", "not_checked"];
+const digits = (v) => String(v).replace(/\D/g, "");
+const addrKey = (v) => String(v).toLowerCase().replace(/[.,#]/g, " ").replace(/\s+/g, " ").trim();
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+/** A sortable number for a date as a page writes it ("2021", "June 2021", "10/05/2026", "April 23, 2024"). 0 without a year. */
+export function dateKey(v) {
+  const t = String(v).toLowerCase();
+  let m;
+  if ((m = t.match(/\b((?:19|20)\d{2})-(\d{1,2})(?:-(\d{1,2}))?\b/))) return +m[1] * 10000 + +m[2] * 100 + (+m[3] || 0);
+  if ((m = t.match(/\b(\d{1,2})\/(\d{1,2})\/((?:19|20)\d{2})\b/))) return +m[3] * 10000 + +m[1] * 100 + +m[2];
+  if ((m = t.match(/\b(\d{1,2})\/((?:19|20)\d{2})\b/))) return +m[2] * 10000 + +m[1] * 100;
+  const y = t.match(/\b((?:19|20)\d{2})\b/);
+  if (!y) return 0;
+  const mi = MONTHS.findIndex((x) => new RegExp(`\\b${x}`).test(t));
+  const d = mi >= 0 ? t.match(/\b(\d{1,2})(?:st|nd|rd|th)?,?\s+(?:19|20)\d{2}\b/) : null;
+  return +y[1] * 10000 + (mi + 1) * 100 + (d ? +d[1] : 0);
+}
+
+/** Whether an opened page shows an address or phone. Phones match on their digits, addresses on the street line. */
+export function shows(page, type, value) {
+  if (!page?.opened || page.unreadable) return false;
+  if (type === "phone") {
+    const want = digits(value).slice(-10);
+    return want.length === 10 && (String(page.text).match(PHONE) || []).some((m) => digits(m).slice(-10) === want);
+  }
+  const street = addrKey(String(value).split(",")[0]);
+  return street.length >= 6 && /\d/.test(street) && /[a-z]/.test(street) && addrKey(page.text).includes(street);
+}
+
+/**
+ * Identity and standing, checked like the readings: every registration, timeline event, address, phone and
+ * licence rests on a page the tools returned, and an opened page must carry the words quoted from it.
+ */
+export function parseIdentity(raw, pages) {
+  const p = raw && typeof raw === "object" ? raw : {};
+  const at = (url) => {
+    const page = pages.get(normUrl(url));
+    return page && !page.unreadable ? page : null;
+  };
+  // A quote counts only if the opened page carries it. A search-only page can't be checked, and is graded so.
+  const quoted = (page, q) => Boolean(q) && (!page.opened || squash(page.text).includes(squash(q)));
+  const registrations = list(p.registrations, 8)
+    .map((r) => {
+      const page = at(r?.url);
+      const quote = str(r?.quote, 300);
+      if (!page || !quoted(page, quote)) return null;
+      return {
+        state: scrub(str(r?.state, 40)),
+        name: scrub(str(r?.name, 160), true),
+        kind: REG_KINDS.includes(r?.kind) ? r.kind : "other",
+        status: scrub(str(r?.status, 80)),
+        filed: scrub(str(r?.filed, 40)),
+        agent: scrub(str(r?.agent, 160), true),
+        people: list(r?.people, 6).map((x) => scrub(str(x, 120), true)).filter(Boolean),
+        annual_report: scrub(str(r?.annual_report, 120)),
+        filings: list(r?.filings, 4)
+          .map((f) => ({ what: scrub(str(f?.what, 60)), date: scrub(str(f?.date, 40)), note: scrub(str(f?.note, 200), true) }))
+          .filter((f) => f.what),
+        url: page.url,
+        grade: gradeOf(page, r?.grade),
+        quote: scrub(quote, true),
+      };
+    })
+    .filter((r) => r && (r.state || r.name))
+    .slice(0, 6);
+
+  // Every address and phone, each with the pages that show it. A page that doesn't carry the value is dropped,
+  // and so is a value no opened page shows. Two spellings of one number or street are one row.
+  const contacts = [];
+  for (const c of list(p.contacts, 12)) {
+    const type = c?.type === "phone" || c?.type === "address" ? c.type : "";
+    const value = scrub(str(c?.value, 160), true);
+    if (!type || !value) continue;
+    const key = type === "phone" ? digits(value).slice(-10) : addrKey(value.split(",")[0]);
+    const row = contacts.find((x) => x.type === type && x.key === key) ?? { type, key, value, where: [] };
+    for (const w of list(c?.where, 8)) {
+      const page = at(w?.url);
+      if (!page || !shows(page, type, value) || row.where.some((x) => normUrl(x.url) === normUrl(page.url))) continue;
+      row.where.push({ url: page.url, label: scrub(str(w?.label, 80)) || hostOf(page.url) });
+    }
+    if (row.where.length && !contacts.includes(row)) contacts.push(row);
+  }
+
+  const same_name = list(p.same_name, 6)
+    .map((x) => {
+      const page = at(x?.url);
+      const name = scrub(str(x?.name, 120));
+      return page && name ? { name, url: page.url, area: scrub(str(x?.area, 80)), why: scrub(str(x?.why, 200)), grade: gradeOf(page, x?.grade) } : null;
+    })
+    .filter(Boolean)
+    .slice(0, 5);
+
+  // Dated events only, oldest first, each on its page.
+  const timeline = list(p.timeline, 16)
+    .map((t) => {
+      const page = at(t?.url);
+      const date = scrub(str(t?.date, 40));
+      const event = scrub(str(t?.event, 200));
+      const k = dateKey(date);
+      return page && k && event && quoted(page, str(t?.quote, 300)) ? { date, event, url: page.url, grade: gradeOf(page, t?.grade), k } : null;
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.k - b.k)
+    .slice(0, 12)
+    .map(({ k, ...t }) => t);
+  // A reading needs a trail: two dated events or more, at least one from a page that was opened.
+  const trail = timeline.length >= 2 && timeline.some((t) => t.grade !== "listing");
+  const reading = trail && STANDING_READINGS.includes(p.reading) ? p.reading : "unclear";
+
+  const licenses = list(p.licenses, 8)
+    .map((l) => {
+      const state = scrub(str(l?.state, 40));
+      const board = scrub(str(l?.board, 160));
+      if (!state && !board) return null;
+      const page = l?.url ? at(l.url) : null;
+      let found = LIC_FOUND.includes(l?.found) ? l.found : "not_checked";
+      // Found needs the board's page, opened, carrying the words. None found needs a search that was opened.
+      if (found === "yes" && !(page?.opened && quoted(page, str(l?.quote, 300)))) found = "not_checked";
+      if (found === "no" && !page?.opened) found = "not_checked";
+      return { state, board, required: LIC_REQUIRED.includes(l?.required) ? l.required : "unknown", found, url: page?.url ?? "", grade: page ? gradeOf(page, l?.grade) : "", note: scrub(str(l?.note, 200)) };
+    })
+    .filter(Boolean)
+    .slice(0, 6);
+
+  // The legal name only as a kept record shows it.
+  const legal = scrub(str(p.legal_name, 160), true);
+  const legal_name = legal && registrations.some((r) => squash(r.name) === squash(legal) || squash(r.quote).includes(squash(legal))) ? legal : "";
+  const out = {
+    legal_name,
+    dbas: list(p.dbas, 6).map((x) => scrub(str(x, 120), true)).filter(Boolean),
+    home_state: registrations.length ? scrub(str(p.home_state, 40)) : "",
+    registrations,
+    contacts: contacts.map(({ key, ...c }) => ({ ...c, where: c.where.slice(0, 6) })).slice(0, 10),
+    same_name,
+    timeline,
+    reading,
+    reading_why: trail ? scrub(str(p.reading_why, 300)) : "",
+    licenses,
+  };
+  const empty = !out.registrations.length && !out.contacts.length && !out.same_name.length && !out.timeline.length && !out.licenses.length;
+  return empty ? null : out;
 }
 
 const hostOf = (u) => {
@@ -482,7 +658,7 @@ export async function handleReadOnline(request, env, { checkPassword, fetchImpl 
   let usage = { input: 0, output: 0, cache_write: 0, cache_read: 0 };
   let out = null;
   for (let round = 0; round < MAX_ROUNDS; round++) {
-    out = await callOnce(env, fetchImpl, { model: env.CLAUDE_MODEL || "claude-sonnet-4-6", max_tokens: 8000, system: ONLINE_SYSTEM, tools: onlineTools(facts), messages });
+    out = await callOnce(env, fetchImpl, { model: env.CLAUDE_MODEL || "claude-sonnet-4-6", max_tokens: 12000, system: ONLINE_SYSTEM, tools: onlineTools(facts), messages });
     if (out.error) return json({ success: false, error: out.error }, 502);
     all.push(...out.blocks);
     searches += out.searches;
