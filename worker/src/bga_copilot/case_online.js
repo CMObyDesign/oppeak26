@@ -492,6 +492,20 @@ export function keepTimeline(events, max = 12) {
   return pick.sort((a, b) => a.k - b.k);
 }
 
+/**
+ * Business contacts kept only where an opened page shows them: a phone or street address that none of these pages
+ * carries is removed, as are emails and identifiers. For rows whose point is the contacts (the name, address and phone match).
+ */
+export function scrubContacts(t, shownOn) {
+  // Kept phones are set aside while addresses are matched, so a street pattern can't start inside a phone number.
+  const kept = [];
+  const out = redact(String(t).replace(/\u0000/g, ""))
+    .replace(EMAIL, "[email removed]")
+    .replace(PHONE, (m) => (shownOn.some((p) => shows(p, "phone", m)) ? `\u0000${kept.push(m) - 1}\u0000` : "[phone removed]"))
+    .replace(STREET, (m) => (shownOn.some((p) => shows(p, "address", m)) ? m : "[address removed]"));
+  return out.replace(/\u0000(\d+)\u0000/g, (_m, i) => kept[Number(i)]);
+}
+
 /** Whether an opened page shows an address or phone. Phones match on their digits, addresses on the street line. */
 export function shows(page, type, value) {
   if (!page?.opened || page.unreadable) return false;

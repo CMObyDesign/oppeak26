@@ -11,7 +11,7 @@
 import { isBgaCase, NOT_A_BGA_CASE } from "./bga_case.js";
 import { fetchGhlContact, json } from "./case_handlers.js";
 import { MARKETING_SIGNALS } from "./signals.js";
-import { callOnce, cleanOnlineBody, finalText, gradeOf, hostKind, lookupCost, lookupFacts, normUrl, scrub, seenPages, squash } from "./case_online.js";
+import { callOnce, cleanOnlineBody, finalText, gradeOf, hostKind, lookupCost, lookupFacts, normUrl, scrub, scrubContacts, seenPages, squash } from "./case_online.js";
 
 export const MAX_SEARCHES = 8;
 export const MAX_FETCHES = 10;
@@ -139,7 +139,7 @@ function sourcesOf(row, pages, area) {
     const kind = hostKind(page.url);
     if (area === "google_profile" && kind !== "google") continue;
     if (area === "social" && kind !== "social") continue;
-    out.push({ url: page.url, quote: scrub(quote), grade: gradeOf(page, "") });
+    out.push({ url: page.url, quote, grade: gradeOf(page, ""), page });
   }
   return out;
 }
@@ -155,7 +155,10 @@ export function parseMarketingReply(text, pages) {
   for (const r of list(p.rows, 20)) {
     const area = AREAS.includes(r?.area) ? r.area : "";
     if (!area || byArea.has(area)) continue;
-    const sources = sourcesOf(r, pages, area);
+    const found = sourcesOf(r, pages, area);
+    // The name, address and phone row is about the contacts: each version an opened source shows stays, side by side.
+    const clean = area === "nap_match" ? (t) => scrubContacts(t, found.map((s) => s.page).filter((pg) => pg.opened)) : (t) => scrub(t);
+    const sources = found.map(({ page, quote, ...s }) => ({ ...s, quote: clean(quote) }));
     const opened = sources.some((s) => s.grade !== "listing");
     const checked = scrub(str(r?.checked, 200));
     let status = STATUSES.includes(r?.status) ? r.status : "could_not_check";
@@ -168,7 +171,7 @@ export function parseMarketingReply(text, pages) {
     byArea.set(area, {
       area,
       status,
-      finding: scrub(str(r?.finding, 400)),
+      finding: clean(str(r?.finding, 400)),
       why: scrub(str(r?.why, 300)),
       as_of: scrub(str(r?.as_of, 40)),
       checked,

@@ -92,6 +92,22 @@ describe("the marketing review", () => {
     assert.deepEqual([by.ads.status, by.ads.note], ["could_not_check", "Didn't say where it looked."]);
   });
 
+  it("the name, address and phone row keeps each version an opened source shows, and nothing else", () => {
+    const P1 = "https://pivotsolar.com/contact";
+    const extra = [...fetched("n1", P1, "Call 949-991-3163. 5003 W 112th St, Leawood."), ...fetched("n2", GOOGLE + "/x", "Pivot Solar. (913) 210-5120.")];
+    const out = parseMarketingReply(reply({ rows: [row("nap_match", "needs_work", [{ url: P1, quote: "Call 949-991-3163" }, { url: GOOGLE + "/x", quote: "(913) 210-5120" }], {
+      finding: "The site shows 949-991-3163 and 5003 W 112th St; Google shows (913) 210-5120; the owner's cell is 816-555-0142, email bob@x.test.",
+    })] }), seenPages([...BLOCKS, ...extra]));
+    const r = out.rows.find((x) => x.area === "nap_match");
+    assert.ok(r.finding.includes("949-991-3163") && r.finding.includes("(913) 210-5120") && r.finding.includes("5003 W 112th St"));
+    assert.ok(!r.finding.includes("816-555-0142") && r.finding.includes("[phone removed]") && r.finding.includes("[email removed]"));
+    assert.deepEqual(r.sources.map((x) => x.quote), ["Call 949-991-3163", "(913) 210-5120"]);
+    assert.equal(r.sources[0].page, undefined);
+    // Other rows still drop contact details.
+    const o = parseMarketingReply(reply({ rows: [row("website_basics", "needs_work", [{ url: P1, quote: "Call 949-991-3163" }], { finding: "Phone 949-991-3163 is only on Contact." })] }), seenPages([...BLOCKS, ...extra]));
+    assert.ok(!o.rows.find((x) => x.area === "website_basics").finding.includes("949"));
+  });
+
   it("raises a signal only from a gap in its own area", () => {
     const out = parseMarketingReply(reply({ rows: [
       row("google_profile", "needs_work", [{ url: GOOGLE, quote: "Permanently closed" }], { signal: "google_profile_closed_or_missing" }),
