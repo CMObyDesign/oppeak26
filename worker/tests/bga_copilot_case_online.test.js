@@ -384,6 +384,170 @@ describe("the business online: evidence rules", () => {
   it("the prompt carries the evidence rules", async () => {
     const { ONLINE_SYSTEM, MAX_FETCHES } = await import("../src/bga_copilot/case_online.js");
     for (const rule of ["Open the page before it counts", "None found\" is not \"none exist", "Right box, right source", "Never get past a human check", "Contradictions are findings", "The business's own claims are claims"]) assert.ok(ONLINE_SYSTEM.includes(rule), rule);
-    assert.equal(MAX_FETCHES, 8);
+    assert.equal(MAX_FETCHES, 11);
+  });
+});
+
+describe("the business online: identity and standing", () => {
+  const fetched = (id, url, data) => [
+    { type: "server_tool_use", id, name: "web_fetch", input: { url } },
+    { type: "web_fetch_tool_result", tool_use_id: id, content: { type: "web_fetch_result", url, content: { type: "document", source: { type: "text", media_type: "text/plain", data } } } },
+  ];
+  const SUNBIZ = "https://search.sunbiz.org/Inquiry/detail/1";
+  const CONTACT = "https://pivotsolar.com/contact";
+  const GOOGLE = "https://www.google.com/maps/place/Pivot+Solar";
+  const DBPR = "https://www.myfloridalicense.com/wl11.asp?name=Pivot+Solar";
+  const OTHER = "https://pivot.solar/";
+  const LISTED = "https://www.bizdirectory.test/pivot-solar";
+  const pages = () =>
+    seenPages([
+      ...fetched("i1", SUNBIZ, "PIVOT SOLAR LLC. Foreign Limited Liability Company. Status ACTIVE. Filed 10/05/2026. Registered agent Brandon Trotter. Document W26000136621 rejected 10/06/2026."),
+      ...fetched("i2", CONTACT, "Contact us: 5003 W. 112th St., Leawood, KS 66211. Call 949-991-3163. Copyright 2026."),
+      ...fetched("i3", GOOGLE, "Pivot Solar. Permanently closed. (913) 210-5120. 5003 W 112th St, Leawood. Newest review 4 years ago, 2022."),
+      ...fetched("i4", DBPR, "Search results: 0 records found for Pivot Solar."),
+      ...fetched("i5", OTHER, "Colorado Home Solar & Battery Storage."),
+      { type: "web_search_tool_result", tool_use_id: "s9", content: [{ type: "web_search_result", url: LISTED, title: "Pivot Solar LLC Kansas, formed June 2021", encrypted_content: "q" }] },
+    ]);
+  const id = (identity) => parseOnlineReply(reply({ readings: [], identity }), pages()).identity;
+
+  it("keeps a registration only from a page that carries its words, graded and with its filings", () => {
+    const out = id({
+      legal_name: "Pivot Solar LLC",
+      registrations: [
+        { state: "Florida", name: "PIVOT SOLAR LLC", kind: "foreign", status: "Active", filed: "10/05/2026", agent: "Brandon Trotter", filings: [{ what: "rejected", date: "10/06/2026", note: "Document W26000136621" }], url: SUNBIZ, quote: "Status ACTIVE" },
+        { state: "Florida", name: "PIVOT SOLAR LLC", kind: "foreign", status: "Inactive", url: SUNBIZ, quote: "Status INACTIVE" },
+        { state: "Kansas", name: "Pivot Solar LLC", kind: "home", status: "Forfeited", url: "https://made.up/ks", quote: "Forfeited" },
+      ],
+    });
+    assert.equal(out.registrations.length, 1);
+    assert.equal(out.registrations[0].grade, "official");
+    assert.equal(out.registrations[0].kind, "foreign");
+    assert.deepEqual(out.registrations[0].filings, [{ what: "rejected", date: "10/06/2026", note: "Document W26000136621" }]);
+    assert.equal(out.legal_name, "Pivot Solar LLC");
+  });
+
+  it("a legal name no kept record shows is left out", () => {
+    const out = id({ legal_name: "Pivot Holdings Inc", registrations: [{ state: "Florida", name: "PIVOT SOLAR LLC", url: SUNBIZ, quote: "Status ACTIVE" }] });
+    assert.equal(out.legal_name, "");
+  });
+
+  it("every address and phone, with only the opened pages that show it, two spellings as one row", () => {
+    const out = id({
+      contacts: [
+        { type: "phone", value: "(949) 991-3163", where: [{ url: CONTACT, label: "Contact page" }, { url: GOOGLE, label: "Google profile" }] },
+        { type: "phone", value: "913.210.5120", where: [{ url: GOOGLE, label: "Google profile" }, { url: LISTED, label: "Directory" }] },
+        { type: "address", value: "5003 W 112th St, Leawood, KS 66211", where: [{ url: GOOGLE, label: "Google profile" }] },
+        { type: "address", value: "5003 W. 112th St., Leawood", where: [{ url: CONTACT, label: "Contact page" }] },
+        { type: "address", value: "11184 Antioch Rd, Suite 152", where: [{ url: CONTACT, label: "Contact page" }, { url: LISTED }] },
+        { type: "phone", value: "555-123-4567", where: [{ url: "https://made.up/" }] },
+      ],
+    });
+    assert.deepEqual(
+      out.contacts.map((c) => [c.type, c.value, c.where.map((w) => w.label)]),
+      [
+        ["phone", "(949) 991-3163", ["Contact page"]],
+        ["phone", "913.210.5120", ["Google profile"]],
+        ["address", "5003 W 112th St, Leawood, KS 66211", ["Google profile", "Contact page"]],
+      ],
+    );
+  });
+
+  it("addresses on one street line in different cities, ZIP codes or suites stay separate rows", async () => {
+    const { sameAddress, phoneKey } = await import("../src/bga_copilot/case_online.js");
+    assert.equal(sameAddress("123 Main St, Miami, FL 33101", "123 Main St, Orlando, FL 32801"), false);
+    assert.equal(sameAddress("123 Main St, FL 33101", "123 Main St, FL 32801"), false);
+    assert.equal(sameAddress("11184 Antioch Rd, Suite 152, Overland Park, KS", "11184 Antioch Rd, Suite 160, Overland Park, KS"), false);
+    assert.equal(sameAddress("5003 W 112th St, Leawood, KS 66211", "5003 W. 112th St., Leawood"), true);
+    assert.equal(sameAddress("5003 W 112th St, KS 66211", "5003 W 112th St, Leawood, KS 66211"), true);
+    assert.equal(phoneKey("(913) 210-5120 ext. 123"), "9132105120");
+    const two = parseOnlineReply(reply({ readings: [], identity: { contacts: [
+      { type: "address", value: "123 Main St, Miami, FL", where: [{ url: "https://a.test/" }] },
+      { type: "address", value: "123 Main St, Orlando, FL", where: [{ url: "https://b.test/" }] },
+    ] } }), seenPages([...fetched("m1", "https://a.test/", "Visit 123 Main St, Miami, FL."), ...fetched("m2", "https://b.test/", "Visit 123 Main St, Orlando, FL.")])).identity;
+    assert.deepEqual(two.contacts.map((c) => [c.value, c.where.map((w) => w.url)]), [["123 Main St, Miami, FL", ["https://a.test/"]], ["123 Main St, Orlando, FL", ["https://b.test/"]]]);
+    // A phone with an extension still matches the page that shows it.
+    const ext = parseOnlineReply(reply({ readings: [], identity: { contacts: [{ type: "phone", value: "(913) 210-5120 ext. 123", where: [{ url: "https://a.test/" }] }] } }), seenPages(fetched("m3", "https://a.test/", "Call (913) 210-5120 ext. 123 today."))).identity;
+    assert.equal(ext.contacts.length, 1);
+  });
+
+  it("the timeline runs oldest first, dated events only, and a reading needs a trail", () => {
+    const out = id({
+      timeline: [
+        { date: "10/05/2026", event: "Florida foreign registration filed.", url: SUNBIZ, quote: "Filed 10/05/2026" },
+        { date: "2022", event: "Newest Google review.", url: GOOGLE, quote: "Newest review 4 years ago, 2022" },
+        { date: "June 2021", event: "Kansas LLC formed (directory).", url: LISTED, quote: "formed June 2021" },
+        { date: "recently", event: "Website relaunched.", url: CONTACT, quote: "Copyright 2026" },
+        { date: "2026", event: "Website says 2026.", url: CONTACT, quote: "Copyright 1999" },
+      ],
+      reading: "restart",
+      reading_why: "Reviews stop in 2022; a new Florida filing in October 2026.",
+    });
+    assert.deepEqual(out.timeline.map((t) => [t.date, t.grade]), [["June 2021", "listing"], ["2022", "opened"], ["10/05/2026", "official"]]);
+    assert.equal(out.reading, "restart");
+    assert.ok(out.reading_why.includes("2022"));
+    // One event, or only search listings, is no trail: the reading is unclear and gives no reason.
+    const thin = id({ timeline: [{ date: "June 2021", event: "Formed.", url: LISTED, quote: "formed June 2021" }, { date: "2021", event: "Listed.", url: LISTED, quote: "Kansas" }], reading: "restart", reading_why: "Old." });
+    assert.equal(thin.reading, "unclear");
+    assert.equal(thin.reading_why, "");
+    assert.equal(id({ timeline: [{ date: "2022", event: "Review.", url: GOOGLE, quote: "2022" }], reading: "going_concern" }).reading, "unclear");
+    assert.equal(id({ timeline: [{ date: "2022", event: "Review.", url: GOOGLE, quote: "2022" }, { date: "10/05/2026", event: "Filed.", url: SUNBIZ, quote: "Filed 10/05/2026" }], reading: "thriving" }).reading, "unclear");
+  });
+
+  it("a long timeline keeps when it started, the newest activity, and an opened page for the reading", () => {
+    const old = Array.from({ length: 13 }, (_, i) => ({ date: String(2000 + i), event: `Listed ${2000 + i}.`, url: LISTED, quote: "Kansas" }));
+    const out = id({ timeline: [...old, { date: "1999", event: "Formed.", url: LISTED, quote: "Kansas" }, { date: "10/05/2026", event: "Florida filing.", url: SUNBIZ, quote: "Filed 10/05/2026" }], reading: "restart", reading_why: "Quiet, then a new filing." });
+    assert.equal(out.timeline.length, 12);
+    assert.equal(out.timeline[0].date, "1999");
+    assert.equal(out.timeline.at(-1).date, "10/05/2026");
+    assert.equal(out.reading, "restart");
+    // Only listings among the newest: the newest opened page still comes in.
+    const many = Array.from({ length: 14 }, (_, i) => ({ date: String(2010 + i), event: `Listed ${2010 + i}.`, url: LISTED, quote: "Kansas" }));
+    const kept = id({ timeline: [{ date: "2005", event: "Review on Google.", url: GOOGLE, quote: "2022" }, ...many], reading: "going_concern" });
+    assert.equal(kept.timeline.length, 12);
+    assert.ok(kept.timeline.some((t) => t.grade !== "listing"));
+    assert.equal(kept.reading, "going_concern");
+  });
+
+  it("a licence is 'none found' only after an opened search, and 'found' only with the board's words", () => {
+    const out = id({
+      licenses: [
+        { state: "Florida", board: "DBPR Construction Industry Licensing Board", required: "state", found: "no", url: DBPR, quote: "0 records found for Pivot Solar", note: "Searched organization name Pivot Solar" },
+        { state: "Florida", board: "DBPR, form only", required: "state", found: "no", url: DBPR, note: "Opened the form" },
+        { state: "Kansas", board: "Local city or county", required: "local", found: "no", note: "Not searched" },
+        { state: "Florida", board: "DBPR", required: "state", found: "yes", url: DBPR, quote: "License CVC57012 active" },
+        { state: "Missouri", board: "", required: "maybe", found: "sure", url: "https://made.up/mo" },
+      ],
+    });
+    assert.deepEqual(out.licenses.map((l) => [l.state, l.required, l.found, l.grade]), [["Florida", "state", "no", "official"], ["Florida", "state", "not_checked", "official"], ["Kansas", "local", "not_checked", ""], ["Florida", "state", "not_checked", "official"], ["Missouri", "unknown", "not_checked", ""]]);
+  });
+
+  it("same-name businesses rest on a page the tools returned, and carry no contact details", () => {
+    const out = id({ same_name: [{ name: "Pivot Solar (Colorado)", url: OTHER, area: "Colorado", why: "Same name, call 303-555-0100." }, { name: "Pivot Energy", url: "https://made.up/pivot-energy", area: "Denver" }] });
+    assert.equal(out.same_name.length, 1);
+    assert.equal(out.same_name[0].grade, "opened");
+    assert.ok(!out.same_name[0].why.includes("303"));
+  });
+
+  it("nothing that passed the checks is no section at all", () => {
+    assert.equal(id({ registrations: [{ state: "Kansas", url: "https://made.up/ks", quote: "x" }], reading: "restart" }), null);
+    assert.equal(parseOnlineReply(reply({ readings: [] }), pages()).identity, null);
+  });
+
+  it("the lookup returns it, and the prompt asks for it first", async () => {
+    const { ONLINE_SYSTEM, MAX_FETCHES } = await import("../src/bga_copilot/case_online.js");
+    assert.ok(ONLINE_SYSTEM.indexOf("Identity and standing (do this first") < ONLINE_SYSTEM.indexOf("Evidence rules"));
+    for (const k of ['"registrations"', '"contacts"', '"same_name"', '"timeline"', '"reading"', '"licenses"']) assert.ok(ONLINE_SYSTEM.includes(k), k);
+    assert.equal(MAX_SEARCHES, 13);
+    assert.equal(MAX_FETCHES, 11);
+    const blocks = fetched("i1", SUNBIZ, "PIVOT SOLAR LLC. Status ACTIVE.");
+    const s = stub([{ content: [...BLOCKS, ...blocks, { type: "text", text: reply({ readings: [], identity: { registrations: [{ state: "Florida", name: "PIVOT SOLAR LLC", url: SUNBIZ, quote: "Status ACTIVE" }] } }) }], stop_reason: "end_turn" }]);
+    try {
+      const res = await handleReadOnline(req({ contactId: "c1" }), env, { checkPassword });
+      const j = await res.json();
+      assert.equal(j.identity.registrations[0].state, "Florida");
+      assert.equal(JSON.parse(s.calls.at(-1).init.body).max_tokens, 12000);
+    } finally {
+      s.restore();
+    }
   });
 });
