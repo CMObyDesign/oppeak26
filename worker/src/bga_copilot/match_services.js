@@ -36,6 +36,7 @@ import {
 } from "./services_catalog.js";
 import {
   deriveCaseSignals,
+  MARKETING_SIGNALS,
   isCanonicalSignal,
   isCanonicalDisqualifier,
 } from "./signals.js";
@@ -286,11 +287,16 @@ export async function handleMatchServices(request, env, { checkPassword }) {
   })();
   const bundle = assembleCaseBundle(contact, idMap, { contactId, catalog: catalogForBundle });
 
-  const { signals, disqualifiers } = deriveCaseSignals({
+  const derived = deriveCaseSignals({
     tags,
     verified_financials_entries: vfEntries,
     paid_297_answers: bundle?.intake?.paid_297_answers || [],
   });
+  // The portal's marketing review raises its own signals (they live in the portal, not in HighLevel tags).
+  // Only those seven are taken from the caller.
+  const extra = Array.isArray(body.extra_signals) ? body.extra_signals.filter((s) => MARKETING_SIGNALS.includes(s)) : [];
+  const signals = [...new Set([...derived.signals, ...extra])].sort();
+  const { disqualifiers } = derived;
   const matches = matchServices({
     activeSignals: signals, activeDisqualifiers: disqualifiers,
   });

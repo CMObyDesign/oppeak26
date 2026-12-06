@@ -33,6 +33,25 @@ export const CANONICAL_SIGNALS = Object.freeze([
   "weak_online_presence",
   "nonprofit_status_or_grant_need",
   "coverage_review_due",
+  // Added Dec 6, 2026 (Liz): the marketing review's gaps, each its own signal. weak_online_presence stays.
+  "google_profile_closed_or_missing",
+  "no_recent_reviews",
+  "no_lead_capture",
+  "name_address_mismatch",
+  "unbacked_marketing_claims",
+  "missing_consent_wording",
+  "name_confusion",
+]);
+
+/** The signals the marketing review raises. The portal passes them to service matching (they aren't HighLevel tags). */
+export const MARKETING_SIGNALS = Object.freeze([
+  "google_profile_closed_or_missing",
+  "no_recent_reviews",
+  "no_lead_capture",
+  "name_address_mismatch",
+  "unbacked_marketing_claims",
+  "missing_consent_wording",
+  "name_confusion",
 ]);
 
 export const CANONICAL_DISQUALIFIERS = Object.freeze([
