@@ -384,10 +384,23 @@ describe("Rubric v3 — TIER_GUIDE content", () => {
     assert.match(TIER_GUIDE.paid_47, /"the\s+current\s+capital\s+structure\s+doesn't\s+support\s+it"/);
   });
 
-  it("paid_297 is named Business Growth Analysis (BGA), not Deep Dive, and emphasizes 90-day growth planning", () => {
-    assert.match(TIER_GUIDE.paid_297, /BUSINESS GROWTH ANALYSIS \(BGA\)/);
-    assert.match(TIER_GUIDE.paid_297, /90-day growth plan/);
-    assert.match(TIER_GUIDE.paid_297, /what deserves action first/);
+  it("paid_297 is named Business Growth Analysis (BGA Part 1), not Deep Dive, and emphasizes 90-day planning", () => {
+    assert.match(TIER_GUIDE.paid_297, /BUSINESS GROWTH ANALYSIS/);
+    // "BGA" appears in prose referring to the 50-minute session.
+    assert.match(TIER_GUIDE.paid_297, /\bBGA\b/);
+    // The spec talks about a 90-day roadmap / 90 days; the prior stub
+    // called it a "90-day growth plan". Either counts as emphasis on
+    // 90-day planning.
+    assert.match(TIER_GUIDE.paid_297, /90-day roadmap|90 days|90-day growth plan/);
+    // Prioritization emphasis — spec's PRIORITY HYPOTHESES / PART 1
+    // SHOULD INCLUDE blocks. The stub's phrasing ("what deserves action
+    // first") has been superseded by the spec; the intent — figure out
+    // what matters first — is still enforced. Wraps across newlines in
+    // the live prompt, so match whitespace-flexibly.
+    assert.match(
+      TIER_GUIDE.paid_297,
+      /what deserves action first|most likely to shape\s+the 90-day roadmap|do over the next 90 days/,
+    );
     // The public product name is now "Business Growth Analysis," not
     // "Deep Dive." The internal tier identifier `paid_297` stays.
     assert.doesNotMatch(TIER_GUIDE.paid_297, /^\$297 DEEP DIVE/m);
