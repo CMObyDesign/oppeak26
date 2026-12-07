@@ -880,6 +880,21 @@ function classificationPill(c) {
   return '<span class="pill ' + cls + '">' + esc(c) + '</span>';
 }
 
+// Shown until Solomon has written Part 1 (business_playbook). A direct
+// $297 buyer lands here between payment and intake.
+function intakeWaitingBanner(bundle) {
+  if (bundle.intake_status !== "waiting_for_intake") return "";
+  return '<div class="error-banner" style="background:#fffbeb;border-color:#f59e0b;color:#92400e;margin-bottom:10px;">'
+    + '<strong>Waiting for intake.</strong> Solomon has not written Part 1 yet. '
+    + 'The path and flags below are provisional until the intake survey is in.'
+    + '</div>';
+}
+
+function classificationSourceNote(bundle) {
+  if (bundle.classification_source !== "derived") return "";
+  return ' <span style="font-size:12px;color:#6b7280;">(from tags, no Solomon path yet)</span>';
+}
+
 function renderHeader(bundle) {
   const d = bundle.status && typeof bundle.status.day_since_paid_297 === "number"
     ? bundle.status.day_since_paid_297 + " day" + (bundle.status.day_since_paid_297 === 1 ? "" : "s")
@@ -905,7 +920,8 @@ function renderHeader(bundle) {
   const idJson = JSON.stringify(bundle.contactId || "");
   const html = \`
     <div class="client-header-eyebrow">\${esc(businessName)}</div>
-    <div class="client-header-name">\${classificationPill(bundle.classification)}</div>
+    \${intakeWaitingBanner(bundle)}
+    <div class="client-header-name">\${classificationPill(bundle.classification)}\${classificationSourceNote(bundle)}</div>
     <div class="client-header-contact">\${contactLine}</div>
     <div class="status-row" style="margin-top:12px;">
       <div class="status-item"><span class="k">Day since paid_297</span><span class="v">\${d}</span></div>
@@ -1247,6 +1263,14 @@ function renderCaseState(bundle) {
 // in depth. The base-target meta forces links inside the report to
 // open in a new tab (otherwise they would navigate the iframe
 // itself, which from a sandboxed frame is blocked anyway).
+function renderWaitingPane(id) {
+  const pane = document.getElementById(id);
+  if (!pane) return;
+  pane.className = "section-content empty";
+  pane.textContent = "Waiting for intake. Solomon writes Part 1 here once the intake survey is in.";
+  pane.removeAttribute("data-rich");
+}
+
 function renderContentPane(id, content) {
   const pane = document.getElementById(id);
   if (!pane) return;
@@ -1350,7 +1374,11 @@ function renderCase(bundle, auditData) {
   renderApproveAndSend(bundle);
   const intake = bundle.intake || {};
   renderContentPane("strategist-brief-pane", intake.strategist_brief);
-  renderContentPane("business-playbook-pane", intake.business_playbook);
+  if (bundle.intake_status === "waiting_for_intake") {
+    renderWaitingPane("business-playbook-pane");
+  } else {
+    renderContentPane("business-playbook-pane", intake.business_playbook);
+  }
   renderContentPane("full-diagnostic-pane", intake.full_diagnostic);
 }
 

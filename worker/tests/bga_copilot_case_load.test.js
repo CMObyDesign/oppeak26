@@ -21,7 +21,9 @@ import {
   handleCaseLoad,
   assembleCaseBundle,
   extractPaid297IntakeAnswers,
+  resolveClassification,
 } from "../src/bga_copilot/case_load.js";
+import { CASE_VIEW_PAGE } from "../src/bga_copilot/case_view_page.js";
 import { _resetCatalogCacheForTests } from "../src/ghl_catalog.js";
 import { sha256Hex } from "../src/bga_copilot/vf_hash.js";
 import worker from "../src/index.js";
@@ -94,6 +96,7 @@ function catalogResponse(entries) {
     { id: "id-freq",      fieldKey: "contact.swot_financials_request_list", dataType: "LARGE_TEXT", name: "Financials Request" },
     { id: "id-plan",      fieldKey: "contact.swot_growth_plan_draft",  dataType: "LARGE_TEXT", name: "Growth Plan Draft" },
     { id: "id-rehab",     fieldKey: "contact.swot_rehab_flag",         dataType: "TEXT",       name: "Rehab Flag" },
+    { id: "id-path",      fieldKey: "contact.swot_path",               dataType: "TEXT",       name: "SWOT Path" },
   ];
   return new Response(JSON.stringify({ customFields: list }), {
     status: 200,
@@ -703,5 +706,83 @@ describe("GET /asksolomon/case — route reachability (Codex P1 on #94)", () => 
       () => new Function(scriptMatch[1]),
       "the served <script> body must parse as JavaScript — if this fails, somebody introduced a template-literal escape bug (likely a single-backslash \\t/\\n/\\r inside a regex literal that gets interpolated to the raw character)",
     );
+  });
+});
+
+
+// ---------------------------------------------------------------------------
+// swot_path first, then the tag rule; "waiting for intake" until
+// business_playbook exists (direct $297 buyers between payment and intake).
+// ---------------------------------------------------------------------------
+
+describe("case load — classification reads swot_path first", () => {
+  async function load(contact) {
+    const { restore } = stubFetch(routedResponder({ contact }));
+    try {
+      const res = await handleCaseLoad(post({ contactId: "c1" }), makeEnv(), { checkPassword });
+      return await res.json();
+    } finally { restore(); }
+  }
+
+  it("uses Solomon's swot_path over the _opp tag rule", async () => {
+    const body = await load(ghlContact({
+      tags: ["swot_paid_297", "ar_aging_opp"],
+      customFields: [{ id: "id-path", value: "growth" }],
+    }));
+    assert.equal(body.classification, "growth");
+    assert.equal(body.classification_source, "swot_path");
+  });
+
+  it("falls back to the tag rule when swot_path is empty", async () => {
+    const body = await load(ghlContact({ tags: ["swot_paid_297", "ar_aging_opp"] }));
+    assert.equal(body.classification, "needs-attention");
+    assert.equal(body.classification_source, "derived");
+  });
+
+  it("ignores a swot_path value that is not a valid path", async () => {
+    const body = await load(ghlContact({
+      tags: ["swot_paid_297"],
+      customFields: [{ id: "id-path", value: "urgent" }],
+    }));
+    assert.equal(body.classification, "growth");
+    assert.equal(body.classification_source, "derived");
+  });
+
+  it("rehab flag still wins over a growth swot_path", () => {
+    assert.deepEqual(
+      resolveClassification(["swot_paid_297"], true, "growth"),
+      { classification: "rehab", source: "derived" },
+    );
+    assert.deepEqual(
+      resolveClassification(["swot_paid_297"], true, "rehab"),
+      { classification: "rehab", source: "swot_path" },
+    );
+  });
+});
+
+describe("case load — intake_status", () => {
+  it("waiting_for_intake when business_playbook is empty (direct $297 buyer)", () => {
+    const b = assembleCaseBundle(
+      { tags: ["swot_paid_297"], customFields: [] },
+      { business_playbook: "id-playbook" },
+      { contactId: "c1", catalog: {} },
+    );
+    assert.equal(b.intake_status, "waiting_for_intake");
+  });
+
+  it("ready once business_playbook is written", () => {
+    const b = assembleCaseBundle(
+      { tags: ["swot_paid_297"], customFields: [{ id: "id-playbook", value: "<p>Part 1</p>" }] },
+      { business_playbook: "id-playbook" },
+      { contactId: "c1", catalog: {} },
+    );
+    assert.equal(b.intake_status, "ready");
+  });
+
+  it("case view renders a waiting banner and pane keyed on intake_status", () => {
+    const page = String(CASE_VIEW_PAGE);
+    assert.match(page, /function intakeWaitingBanner/);
+    assert.match(page, /intake_status === "waiting_for_intake"/);
+    assert.match(page, /renderWaitingPane\("business-playbook-pane"\)/);
   });
 });
