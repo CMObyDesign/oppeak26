@@ -5,7 +5,7 @@
 //   the roadmap           financial-statement-analyzer, cash-flow-forecaster, debt-restructure-analyzer,
 //                         tax-resolution-intake, industry-benchmarker
 //   call notes            meeting-notes-extractor
-// proposal-drafter waits for a proposal step (it needs Liz's approval gate and no prices).
+// proposal-drafter waits for a proposal step (it needs the advisor's approval gate and no prices).
 import { SKILLS } from "./skills_bundle.js";
 
 export const BGA_STEP_SKILLS = {

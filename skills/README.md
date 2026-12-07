@@ -30,7 +30,7 @@ $297 BGA Part 1 — all 7 CFO skills at full-body depth
   Conditional gates stated inline: financial-statement-analyzer applies only
   when uploaded documents exist; meeting-notes-extractor is used pre-call
   only to mine opener-grade language from the narrative; proposal-drafter
-  never emits a proposal in Part 1 (Liz's approval gate).
+  never emits a proposal in Part 1 (the advisor's approval gate: Miguel or the CFO By Design advisor).
 
 BGA copilot steps (read_doc / base / roadmap / call_notes) — subsets of
   the 7 skills per worker/src/bga_copilot/skills.js (PR #206).

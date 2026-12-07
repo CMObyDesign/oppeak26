@@ -32,7 +32,7 @@ describe("CFO skills in the BGA", () => {
     for (const [step, prompt] of Object.entries(prompts)) {
       for (const n of CFO_SKILLS) assert.equal(has(prompt, n), BGA_STEP_SKILLS[step].includes(n), `${step} / ${n}`);
     }
-    // The proposal drafter waits for a proposal step (Liz's approval gate, no prices).
+    // The proposal drafter waits for a proposal step (the advisor's approval gate, no prices).
     for (const p of Object.values(prompts)) assert.ok(!has(p, "proposal-drafter"));
   });
   it("frames the skills so the step's own rules and format win", () => {
