@@ -108,6 +108,7 @@ import { handleReadMarketing } from "./bga_copilot/case_marketing.js";
 import { handleStaffAsk } from "./staff_ask.js";
 import { bgaStatusUpdate } from "./bga_status.js";
 import { PAID_47_SKILLS_SECTION } from "./paid47_skills.js";
+import { PAID_297_SKILLS_SECTION } from "./paid297_skills.js";
 
 // Versioning for canonical records (Phase 1 architecture — see
 // docs/SOLOMON_ARCHITECTURE.md and docs/CLOUDFLARE_DATA_MODEL.md). Each
@@ -2141,6 +2142,8 @@ The next step is BGA fulfillment:
 - CFO By Design prepares the internal roadmap,
 - complete the 50-minute BGA strategy session,
 - then finalize the Business Growth Plan.
+
+${PAID_297_SKILLS_SECTION}
 
 Customer-facing classification may ONLY be: growth, needs-attention, or rehab.`,
 };
