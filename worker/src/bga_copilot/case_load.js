@@ -79,11 +79,35 @@ const BUNDLE_FIELDS = {
  * Opportunity flags are HL tags ending in "_opp" (e.g. "ar_aging_opp").
  */
 function classify(tags, rehabFlag) {
+  // Fallback only. resolveClassification prefers Solomon's own swot_path.
   if (rehabFlag) return "rehab";
   if (tags.some((t) => typeof t === "string" && t.endsWith("_opp"))) {
     return "needs-attention";
   }
   return "growth";
+}
+
+/** Customer-facing paths Solomon writes to swot_path. Never invent others. */
+const VALID_PATHS = new Set(["growth", "needs-attention", "rehab"]);
+
+/**
+ * Case classification. Solomon writes its verdict to swot_path on every
+ * run, so that is the first source. The rehab flag still wins, so a case
+ * marked rehab is never shown as growth. With no valid swot_path (staff
+ * case, or Solomon has not run yet) it falls back to the tag rule above.
+ *
+ * Returns { classification, source } where source is "swot_path" or
+ * "derived".
+ */
+export function resolveClassification(tags, rehabFlag, swotPath) {
+  if (rehabFlag) return { classification: "rehab", source: rehabSource(swotPath) };
+  const p = String(swotPath || "").trim().toLowerCase();
+  if (VALID_PATHS.has(p)) return { classification: p, source: "swot_path" };
+  return { classification: classify(tags, rehabFlag), source: "derived" };
+}
+
+function rehabSource(swotPath) {
+  return String(swotPath || "").trim().toLowerCase() === "rehab" ? "swot_path" : "derived";
 }
 
 /**
@@ -204,7 +228,9 @@ export function assembleCaseBundle(contact, idMap, { contactId, catalog } = { co
   const rehabFlag =
     tags.includes(REHAB_TAG) ||
     readCustomField(contact, "swot_rehab_flag", idMap).trim() === "true";
-  const classification = classify(tags, rehabFlag);
+  const swotPath = readCustomField(contact, "swot_path", idMap);
+  const { classification, source: classificationSource } =
+    resolveClassification(tags, rehabFlag, swotPath);
   const opportunityFlags = tags.filter(
     (t) => typeof t === "string" && t.endsWith("_opp"),
   );
@@ -300,6 +326,12 @@ export function assembleCaseBundle(contact, idMap, { contactId, catalog } = { co
       target_days_for_first_draft: 5,
     },
     classification,
+    // "swot_path" = Solomon's own verdict; "derived" = tag-rule fallback.
+    classification_source: classificationSource,
+    // "waiting_for_intake" until Solomon has written Part 1
+    // (business_playbook). Direct $297 buyers sit here between payment
+    // and intake; the case view shows a banner instead of empty panes.
+    intake_status: businessPlaybook.trim() ? "ready" : "waiting_for_intake",
     rehab_flag: rehabFlag,
     opportunity_flags: opportunityFlags,
     tags,
