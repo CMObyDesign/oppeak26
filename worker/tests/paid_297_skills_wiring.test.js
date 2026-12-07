@@ -9,7 +9,7 @@
 //   3. Conditional gates are stated inline for
 //      financial-statement-analyzer (docs-only),
 //      meeting-notes-extractor (narrative-mining only pre-call), and
-//      proposal-drafter (no proposal in Part 1 — Liz's approval gate).
+//      proposal-drafter (no proposal in Part 1 — advisor's approval gate).
 //   4. The section is spliced into TIER_GUIDE.paid_297 in
 //      worker/src/index.js via ${PAID_297_SKILLS_SECTION}
 //      interpolation and NOT into any other tier.
@@ -18,6 +18,11 @@
 //   6. Core CFO rules are present in the rendered section (never
 //      state a price; never name a skill; refer tax/legal/lending to
 //      licensed professionals; never invent a benchmark).
+//   7. Every section name listed in the "Everything above ... wins"
+//      line of the rendered skills section actually exists as a
+//      section heading in TIER_GUIDE.paid_297 — otherwise the wiring
+//      is telling the model to defer to sections that don't exist in
+//      the live prompt.
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
@@ -198,10 +203,24 @@ describe("paid_297 skills — conditional gates stated inline", () => {
       ),
       "proposal-drafter gate line missing or reworded",
     );
+    // Approval gate text now reads "the advisor's approval gate (Miguel
+    // or the CFO By Design advisor)" — the gate is still a human
+    // approval step, just no longer named after Liz specifically. The
+    // "do not quote prices" clause is still pinned.
     assert.match(
       PAID_297_SKILLS_SECTION,
-      /pass through Liz's\s+approval gate and do not quote prices/,
-      "proposal-drafter Liz-approval line missing or reworded",
+      /pass through the\s+advisor's approval gate \(Miguel or the CFO By Design advisor\)/,
+      "proposal-drafter advisor-approval line missing or reworded",
+    );
+    assert.match(
+      PAID_297_SKILLS_SECTION,
+      /do not quote prices/,
+      "proposal-drafter no-prices clause missing",
+    );
+    // Guard against the pre-rename wording regressing.
+    assert.ok(
+      !/Liz's approval gate/.test(PAID_297_SKILLS_SECTION),
+      "paid_297 skills section still carries the pre-rename 'Liz's approval gate' wording",
     );
   });
 });
@@ -315,5 +334,62 @@ describe("paid_297 skills — distinct from $47; does not leak into other tiers"
       !PAID_47_SKILLS_SECTION.startsWith("CFO BY DESIGN STRATEGIST DISCIPLINES"),
       "$47 section must not use the $297 header verbatim",
     );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 7. Every section named in the "Everything above ... wins" line of the
+//    rendered skills section must actually exist as a section heading in
+//    TIER_GUIDE.paid_297. Drifting here would tell the model to defer to
+//    sections the live prompt no longer carries.
+// ---------------------------------------------------------------------------
+
+describe("paid_297 skills — 'Everything above ... wins' section names all exist", () => {
+  // Parse the section-name list straight out of the rendered skills
+  // section, so this test tracks whatever names paid297_skills.js
+  // publishes rather than a hardcoded second copy.
+  function parseAboveWinsNames() {
+    const match = PAID_297_SKILLS_SECTION.match(
+      /Everything above\s*\(([\s\S]+?)\)\s*wins/,
+    );
+    if (!match) return null;
+    return match[1]
+      .split(/,\s*/)
+      .map((s) => s.replace(/\s+/g, " ").trim())
+      .filter(Boolean);
+  }
+
+  it("parses the section name list from the rendered skills section", () => {
+    const names = parseAboveWinsNames();
+    assert.ok(
+      names,
+      "could not find 'Everything above (...) wins' in PAID_297_SKILLS_SECTION",
+    );
+    // The current spec names eleven sections; if someone trims the list
+    // in paid297_skills.js they should also update the live prompt and
+    // this test (and its sibling in paid_297_runtime_spec.test.js).
+    assert.ok(
+      names.length >= 8,
+      `expected at least 8 named sections, got ${names.length}: ${JSON.stringify(names)}`,
+    );
+  });
+
+  it("every named section appears as a heading in TIER_GUIDE.paid_297", () => {
+    const names = parseAboveWinsNames();
+    assert.ok(names);
+    for (const name of names) {
+      // Heading lines sit on their own in the prompt template. Allow
+      // whitespace flex inside the name so "DOCUMENT / VERIFICATION
+      // GAP" matches regardless of the exact spacing around the slash.
+      const flex = name
+        .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+        .replace(/\s+/g, "\\s+");
+      const re = new RegExp(`\\n${flex}\\n`);
+      assert.match(
+        paid297Template,
+        re,
+        `the skills section tells the model to defer to "${name}" but TIER_GUIDE.paid_297 has no section with that heading`,
+      );
+    }
   });
 });

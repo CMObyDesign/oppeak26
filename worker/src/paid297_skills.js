@@ -13,15 +13,16 @@
 // path-to-skills map says which disciplines to apply on each path;
 // the model picks the path and applies the matching disciplines.
 //
-// Conditional gates stated inline (Liz's tier rules):
+// Conditional gates stated inline (tier policy):
 //   - financial-statement-analyzer: apply only when uploaded documents
 //     are present in the intake (sourceType "deterministic_fact").
 //   - meeting-notes-extractor: apply only when the owner's narrative
 //     carries verbatim quotes or a transcript-like block; Part 1 runs
 //     pre-call, so the skill mostly captures opener-grade language.
 //   - proposal-drafter: do NOT emit a proposal in Part 1. Its
-//     discipline informs scope-shape awareness only; the strategist
-//     drafts proposals post-call under Liz's approval gate.
+//     discipline informs scope-shape awareness only; the CFO By Design
+//     advisor (Miguel or another advisor) drafts and approves proposals
+//     post-call.
 //
 // The paid_47 wiring stays in worker/src/paid47_skills.js and uses the
 // smaller $47-specific bundle. The two are deliberately separate:
@@ -130,10 +131,11 @@ Conditional gates (apply only when the condition holds):
   opener-grade language and CFO-side flags. Do not fabricate
   transcripts or call quotes that have not happened.
 - PROPOSAL DRAFTER: Do NOT emit a proposal, a fee, or an engagement
-  letter in Part 1. CFO By Design proposals pass through Liz's
-  approval gate and do not quote prices. Use the Proposal Drafter
-  discipline only to shape scope-of-work awareness — what a future
-  retainer might cover vs. what sits outside CFO By Design.
+  letter in Part 1. CFO By Design proposals pass through the
+  advisor's approval gate (Miguel or the CFO By Design advisor)
+  and do not quote prices. Use the Proposal Drafter discipline only
+  to shape scope-of-work awareness — what a future retainer might
+  cover vs. what sits outside CFO By Design.
 
 Across every discipline, keep these CFO By Design rules — they win
 over any phrasing from a skill body:
