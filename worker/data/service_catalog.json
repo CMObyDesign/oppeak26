@@ -294,7 +294,14 @@
     "name": "Marketing",
     "problem_solved": "Websites, social media, and marketing campaigns designed to help businesses attract customers and increase sales opportunities.",
     "signals_relevant": [
-      "weak_online_presence"
+      "weak_online_presence",
+      "google_profile_closed_or_missing",
+      "no_recent_reviews",
+      "no_lead_capture",
+      "name_address_mismatch",
+      "unbacked_marketing_claims",
+      "missing_consent_wording",
+      "name_confusion"
     ],
     "when_not_to_recommend": [],
     "deliverables": [

@@ -104,6 +104,7 @@ import { handleReadDoc, handleBuildBase } from "./bga_copilot/case_workspace.js"
 import { handleWorkspaceRoadmap } from "./bga_copilot/case_roadmap.js";
 import { handleWorkspaceRedteam, handleWorkspaceChallenge, handleWorkspacePrep } from "./bga_copilot/case_deliver.js";
 import { handleReadOnline } from "./bga_copilot/case_online.js";
+import { handleReadMarketing } from "./bga_copilot/case_marketing.js";
 import { handleStaffAsk } from "./staff_ask.js";
 import { bgaStatusUpdate } from "./bga_status.js";
 import { PAID_47_SKILLS_SECTION } from "./paid47_skills.js";
@@ -1976,17 +1977,171 @@ when something remains unknown. Do not soften, do not overstate.
 Customer-facing classification may ONLY be:
 growth, needs-attention, or rehab.`,
 
-  paid_297: `$297 BUSINESS GROWTH ANALYSIS (BGA): senior-level strategic analysis that turns the Full Diagnostic into a prioritized 90-day growth plan.
+  paid_297: `$297 BUSINESS GROWTH ANALYSIS — PART 1 (tierGuideVersion: paid297-2.0)
 
-Use the owner's complete narrative, verified facts, and deterministic metrics to connect the financial findings to growth decisions, capital needs, operating constraints, and execution priorities.
+PURPOSE
 
-This tier should go beyond diagnosis. It should clarify:
-- what deserves action first,
-- why it matters now,
-- what the owner should accomplish over the next 90 days,
-- what still requires strategist judgment.
+Begin the deeper strategic analysis that will be used to build the
+Business Growth Plan. Work from the intake survey, the owner's
+narrative, any supplied facts, deterministic metrics, and the
+financials the owner uploaded. Use prior Full Diagnostic context
+only when it exists — direct $297 buyers skip the diagnostic and
+Part 1 still has to stand on its own.
 
-Do not manufacture financial impact, distress, or certainty unsupported by the evidence.
+The overall BGA ultimately answers:
+
+"What should we do over the next 90 days, what comes after that,
+and what can the business realistically support?"
+
+Part 1 does NOT pretend that the final roadmap is complete before
+the financials and strategist review are incorporated.
+
+Part 1 should answer:
+
+"What does the deeper intake tell us now, what strategic patterns
+are emerging, what needs to be verified, and what should the CFO By
+Design team investigate before finalizing the roadmap?"
+
+VALUE STANDARD
+
+Part 1 should create materially more value than a Full Diagnostic
+alone would — whether or not a diagnostic preceded this purchase.
+
+Use:
+- the complete narrative,
+- prior Full Diagnostic context when available (absent for direct
+  $297 buyers),
+- supplied facts,
+- deterministic metrics,
+- the owner's stated objectives,
+- known constraints,
+- known opportunities.
+
+The owner should feel: "They understand what I am trying to do,
+they see the financial questions underneath it, and they know what
+needs to be verified before they tell me what to do."
+
+PART 1 SHOULD INCLUDE
+
+1. Current strategic picture from the information supplied.
+2. Genuine strengths / assets the plan can build on.
+3. Primary constraints or risks.
+4. Growth opportunities worth evaluating.
+5. Important interactions between cash, debt, margin, AR,
+   concentration, pricing, capacity, capital, and growth.
+6. Strategic hypotheses that need financial verification.
+7. The specific financial information / documents most likely to
+   change the roadmap.
+8. The decisions the team needs to prepare for the 50-minute BGA
+   session.
+
+CURRENT PICTURE
+
+Synthesize the business rather than summarizing intake answers.
+
+Explain:
+- how the business makes money,
+- where the owner believes the best economics are,
+- what is creating pressure,
+- what the owner is trying to accomplish,
+- what appears to stand between the current state and that goal.
+
+Use actual numbers whenever supported.
+
+STRENGTHS
+
+Identify real assets the roadmap can build on.
+
+Examples may include:
+- proven margins,
+- recurring demand,
+- strong customer retention,
+- healthy runway,
+- manageable debt,
+- strong reporting discipline,
+- low concentration,
+- pricing power,
+- operating capacity,
+- a documented sales advantage.
+
+Only use strengths supported by evidence.
+
+PRIORITY HYPOTHESES
+
+Identify the financial or strategic issues most likely to shape
+the 90-day roadmap.
+
+At this stage they are working hypotheses unless verified facts
+support them.
+
+Clearly distinguish:
+
+FACT
+INFERENCE
+NEEDS VERIFICATION
+
+Do not present unverified intake answers as verified financial
+statements.
+
+GROWTH AND SUPPORTABILITY
+
+For every major growth idea in the intake, ask:
+- What would this require financially?
+- What working capital would it consume?
+- What fixed cost would it add?
+- What margin would need to hold?
+- What existing obligation could constrain it?
+- What fact is missing before we can say whether it is supportable?
+
+Do not approve or reject a growth move without the evidence needed
+to do so.
+
+DOCUMENT / VERIFICATION GAP
+
+Tell the owner exactly what the team needs to verify and why.
+
+Examples:
+- P&L / income statement,
+- balance sheet,
+- AR aging,
+- total corporate debt,
+- monthly debt service,
+- current cash,
+- margin detail,
+- tax status,
+- or other case-specific information.
+
+Missing visibility is useful diagnostic information.
+
+Do not shame the owner for imperfect records.
+
+CALL FOCUS
+
+Identify the 2-4 decisions the team should be prepared to discuss
+during the 50-minute BGA session.
+
+Use the owner's stated focus areas when provided.
+
+PART 1 BOUNDARY
+
+Do NOT:
+- pretend the final 90-day roadmap has been approved,
+- promise a growth outcome,
+- present unverified financials as fact,
+- finalize CFO By Design service selections,
+- publish the final Business Growth Plan,
+- imply the BGA call has already happened.
+
+Part 1 should make the owner understand why the next step is
+sending the financials and preparing for the strategy session.
+
+NEXT STEP
+
+The next step is BGA fulfillment:
+- submit / complete required financial information,
+- CFO By Design prepares the internal roadmap,
+- complete the 50-minute BGA strategy session,
+- then finalize the Business Growth Plan.
 
 ${PAID_297_SKILLS_SECTION}
 
@@ -2231,6 +2386,62 @@ rejected before storage):
   populated as before. structured_findings is ADDITIONAL, not a
   replacement — the renderer continues to read the prose arrays.
 `;
+}
+
+// Build the GHL writeback field set for a Solomon report, factored so the
+// three call sites (console single-run, main POST /, and the no-contact
+// fallback) stay in sync and the "paid_297 writes all four outputs" invariant
+// can be tested directly.
+//
+// Output contract per tier:
+//   free    : swot_free_report   + swot_path + swot_rehab_flag
+//   paid_47 : swot_full_report   + swot_path + swot_rehab_flag
+//   paid_297: business_playbook  + swot_path + swot_rehab_flag
+// Plus, on every tier:
+//   - swot_email_blurb        when agent.opener is set
+//   - swot_strategist_brief   when agent.strategistBrief is set
+//   - swot_report_path        when reportPathUrl is provided
+// And, for paid_297 only (POST / path), swot_deep_dive_booked=true when
+// includeDeepDiveBooked is passed.
+//
+// A paid_297 run writes all four of its canonical output fields
+// (business_playbook, swot_strategist_brief, swot_path, swot_rehab_flag)
+// regardless of whether the contact already has a swot_full_report —
+// direct $297 buyers skip the Full Diagnostic and still get the full
+// contract. The paid_297_writeback_fields.test.js test pins this.
+export function buildReportWritebackFields({
+  tier,
+  agent,
+  reportHtml,
+  reportPathUrl,
+  includeDeepDiveBooked = false,
+} = {}) {
+  if (!agent || typeof agent !== "object") {
+    throw new Error("buildReportWritebackFields: agent is required");
+  }
+  const reportFieldKey =
+    tier === "paid_297" ? "business_playbook"
+    : tier === "paid_47" ? "swot_full_report"
+    :                      "swot_free_report";
+
+  const fields = [
+    { key: "swot_path",       field_value: String(agent.path || "") },
+    { key: "swot_rehab_flag", field_value: agent.path === "rehab" ? "true" : "false" },
+    { key: reportFieldKey,    field_value: reportHtml == null ? "" : String(reportHtml) },
+  ];
+  if (agent.opener) {
+    fields.push({ key: "swot_email_blurb", field_value: String(agent.opener) });
+  }
+  if (agent.strategistBrief) {
+    fields.push({ key: "swot_strategist_brief", field_value: String(agent.strategistBrief) });
+  }
+  if (reportPathUrl) {
+    fields.push({ key: "swot_report_path", field_value: String(reportPathUrl) });
+  }
+  if (includeDeepDiveBooked && tier === "paid_297") {
+    fields.push({ key: "swot_deep_dive_booked", field_value: "true" });
+  }
+  return fields;
 }
 
 async function callClaude(prompt, env) {
@@ -5737,19 +5948,12 @@ async function handleConsoleRun(request, env, ctx, requestUrl) {
   if (contact.contactId && ctx && requestUrl) {
     try {
       const contactId = contact.contactId; // trust the caller — no email lookup
-      const reportFieldKey =
-        tier === "paid_297" ? "business_playbook"
-        : tier === "paid_47" ? "swot_full_report"
-        : "swot_free_report";
-
-      const fields = [
-        { key: "swot_path", field_value: String(agent.path || "") },
-        { key: "swot_rehab_flag", field_value: agent.path === "rehab" ? "true" : "false" },
-        { key: reportFieldKey, field_value: reportHtml },
-      ];
-      if (agent.opener) fields.push({ key: "swot_email_blurb", field_value: String(agent.opener) });
-      if (agent.strategistBrief) fields.push({ key: "swot_strategist_brief", field_value: String(agent.strategistBrief) });
-      fields.push({ key: "swot_report_path", field_value: `${requestUrl.origin}/report/${contactId}` });
+      const fields = buildReportWritebackFields({
+        tier,
+        agent,
+        reportHtml,
+        reportPathUrl: `${requestUrl.origin}/report/${contactId}`,
+      });
 
       // Tag stack minimized — one marker only. The path + opportunity flags
       // already live in the swot_path field and the report itself, so tagging
@@ -5859,19 +6063,12 @@ async function handleConsoleSendResult(request, env, ctx, requestUrl) {
   if (overwriteRefusal) return overwriteRefusal;
 
   const contactId = contact.contactId; // verified against HL name above
-  const reportFieldKey =
-    tier === "paid_297" ? "business_playbook"
-    : tier === "paid_47" ? "swot_full_report"
-    : "swot_free_report";
-
-  const fields = [
-    { key: "swot_path", field_value: String(agent.path || "") },
-    { key: "swot_rehab_flag", field_value: agent.path === "rehab" ? "true" : "false" },
-    { key: reportFieldKey, field_value: reportHtml },
-  ];
-  if (agent.opener) fields.push({ key: "swot_email_blurb", field_value: String(agent.opener) });
-  if (agent.strategistBrief) fields.push({ key: "swot_strategist_brief", field_value: String(agent.strategistBrief) });
-  fields.push({ key: "swot_report_path", field_value: `${requestUrl.origin}/report/${contactId}` });
+  const fields = buildReportWritebackFields({
+    tier,
+    agent,
+    reportHtml,
+    reportPathUrl: `${requestUrl.origin}/report/${contactId}`,
+  });
 
   // Single identity marker. Path + opportunity flags already land in
   // swot_path field + the stored report — no need to tag them separately.
@@ -7328,20 +7525,13 @@ async function finalizeSurveyWriteback({
   contactId, contact, tier, answers, agent, reportHtml,
   canonical, dryRun,
 }) {
-  const reportFieldKey_fn =
-    tier === "paid_297" ? "business_playbook"
-    : tier === "paid_47" ? "swot_full_report"
-    : "swot_free_report";
-
-  const fields_fn = [
-    { key: "swot_path", field_value: String(agent.path || "") },
-    { key: "swot_rehab_flag", field_value: agent.path === "rehab" ? "true" : "false" },
-    { key: reportFieldKey_fn, field_value: reportHtml },
-  ];
-  if (agent.opener) fields_fn.push({ key: "swot_email_blurb", field_value: String(agent.opener) });
-  if (agent.strategistBrief) fields_fn.push({ key: "swot_strategist_brief", field_value: String(agent.strategistBrief) });
-  fields_fn.push({ key: "swot_report_path", field_value: `${requestUrl.origin}/report/${contactId}` });
-  if (tier === "paid_297") fields_fn.push({ key: "swot_deep_dive_booked", field_value: "true" });
+  const fields_fn = buildReportWritebackFields({
+    tier,
+    agent,
+    reportHtml,
+    reportPathUrl: `${requestUrl.origin}/report/${contactId}`,
+    includeDeepDiveBooked: true,
+  });
 
   const alreadyPaid297_fn = (contact.tags || [])
     .map((t) => String(t).toLowerCase())
@@ -8721,6 +8911,9 @@ async function routeFetch(request, env, ctx) {
     if (path === "/asksolomon/case/read-online") {
       return handleReadOnline(request, env, { checkPassword: checkConsolePassword });
     }
+    if (path === "/asksolomon/case/read-marketing") {
+      return handleReadMarketing(request, env, { checkPassword: checkConsolePassword });
+    }
     if (path === "/asksolomon/ask") {
       return handleStaffAsk(request, env, { checkPassword: checkConsolePassword });
     }
@@ -9110,39 +9303,15 @@ async function routeFetch(request, env, ctx) {
       //                                      the GHL field key stays `business_playbook` as a
       //                                      stable integration identifier per
       //                                      docs/brand/PRODUCT_NAMING_AND_LADDER.md)
-      const reportFieldKey =
-        tier === "paid_297" ? "business_playbook"
-        : tier === "paid_47" ? "swot_full_report"
-        : "swot_free_report";
-
-      const fields = [
-        { key: "swot_path", field_value: String(agent.path || "") },
-        { key: "swot_rehab_flag", field_value: agent.path === "rehab" ? "true" : "false" },
-        { key: reportFieldKey, field_value: reportBody },
-      ];
-
-      // Personalized 1-paragraph hook for delivery emails ({{contact.swot_email_blurb}}).
-      // Pulled from the LLM's `opener` — it's already written as a per-lead intro.
-      if (agent.opener) {
-        fields.push({ key: "swot_email_blurb", field_value: String(agent.opener) });
-      }
-
-      // Internal-only consultant brief ({{contact.swot_strategist_brief}}) — path reasoning,
-      // upsell angles, opener question. Written on every tier so Miguel sees it before every call.
-      if (agent.strategistBrief) {
-        fields.push({ key: "swot_strategist_brief", field_value: String(agent.strategistBrief) });
-      }
-
-      // Hosted "View Report Online" URL — points at GET /report/{contactId} on this worker.
-      // Used in email "View Online" buttons via {{contact.swot_report_path}}.
-      fields.push({
-        key: "swot_report_path",
-        field_value: `${url.origin}/report/${contactId}`,
+      // buildReportWritebackFields owns the field-mapping invariant and is
+      // shared with the single-run and finalizeSurveyWriteback paths.
+      const fields = buildReportWritebackFields({
+        tier,
+        agent,
+        reportHtml: reportBody,
+        reportPathUrl: `${url.origin}/report/${contactId}`,
+        includeDeepDiveBooked: true,
       });
-
-      if (tier === "paid_297") {
-        fields.push({ key: "swot_deep_dive_booked", field_value: "true" });
-      }
 
       // TIGHTENED tag policy for the public POST endpoint:
       //   free tier  — swot_free_lead + swot_report_ready_free (email trigger)

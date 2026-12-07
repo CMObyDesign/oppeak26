@@ -15,8 +15,8 @@ import {
 } from "../src/bga_copilot/signals.js";
 
 describe("CANONICAL_SIGNALS / CANONICAL_DISQUALIFIERS — pinned vocabularies", () => {
-  it("signals: exactly 19 and expected contents (append-only tracker)", () => {
-    assert.equal(CANONICAL_SIGNALS.length, 19);
+  it("signals: exactly 26 and expected contents (append-only tracker)", () => {
+    assert.equal(CANONICAL_SIGNALS.length, 26);
     for (const s of [
       "low_margin_visibility", "ar_concentration_risk", "ar_aging_90_plus_present",
       "no_13_week_cash_forecast", "monthly_close_absent_or_late", "debt_service_pressure",
@@ -26,6 +26,8 @@ describe("CANONICAL_SIGNALS / CANONICAL_DISQUALIFIERS — pinned vocabularies", 
       "personal_credit_blocks_funding", "business_credit_absent", "stacked_short_term_debt",
       "unfiled_or_owed_tax_years", "takes_electronic_payments", "weak_online_presence",
       "nonprofit_status_or_grant_need", "coverage_review_due",
+      "google_profile_closed_or_missing", "no_recent_reviews", "no_lead_capture", "name_address_mismatch",
+      "unbacked_marketing_claims", "missing_consent_wording", "name_confusion",
     ]) assert.ok(CANONICAL_SIGNALS.includes(s), `missing signal: ${s}`);
   });
 

@@ -277,6 +277,22 @@ describe("POST /asksolomon/case/match-services — handleMatchServices", () => {
     } finally { cap.restore(); }
   });
 
+  it("takes the marketing review's signals from the portal, and only those", async () => {
+    const cap = stubFetch((url) => {
+      if (String(url).includes("/customFields") && !String(url).includes("/contacts/")) {
+        return new Response(JSON.stringify({ customFields: [] }), { status: 200 });
+      }
+      return ghlContactRes({ tags: ["swot_paid_297"] });
+    });
+    try {
+      const res = await handleMatchServices(
+        post({ contactId: "c1", mode: "readonly", extra_signals: ["no_recent_reviews", "debt_service_pressure", "made_up", 7] }),
+        makeEnv(), { checkPassword });
+      const body = await res.json();
+      assert.deepEqual(body.active_signals, ["no_recent_reviews"]);
+    } finally { cap.restore(); }
+  });
+
   it("readonly mode: returns matches without any PUT", async () => {
     const cap = stubFetch((url) => {
       if (String(url).includes("/customFields") && !String(url).includes("/contacts/")) {

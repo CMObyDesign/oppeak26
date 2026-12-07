@@ -59,7 +59,7 @@ export function cleanOnlineBody(body) {
 }
 
 /** Drops any hint that carries an identifier rather than trying to clean it. */
-const noIds = (t) => (/\d{3}[- ]?\d{2}[- ]?\d{4}|\b(ssn|social security|dob|date of birth|born)\b/i.test(t) || redact(t) !== t ? "" : t);
+export const noIds = (t) => (/\d{3}[- ]?\d{2}[- ]?\d{4}|\b(ssn|social security|dob|date of birth|born)\b/i.test(t) || redact(t) !== t ? "" : t);
 /** Just the owner's name: "Brandon M. Trotter, 100% owner, DOB …" → "Brandon M. Trotter". */
 export function ownerName(v) {
   const first = str(v, 200).split(/[,;(\n]| - | – /)[0].trim();
@@ -315,7 +315,7 @@ export const scrub = (t, keepRecord = false) =>
     ? SSN_ONLY(t).replace(EMAIL, "[email removed]")
     : redact(String(t)).replace(EMAIL, "[email removed]").replace(PHONE, "[phone removed]").replace(STREET, "[address removed]");
 
-const squash = (s) => String(s).toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, " ").trim();
+export const squash = (s) => String(s).toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, " ").trim();
 
 export function parseOnlineReply(text, pages) {
   const start = text.indexOf("{");
@@ -492,6 +492,20 @@ export function keepTimeline(events, max = 12) {
   return pick.sort((a, b) => a.k - b.k);
 }
 
+/**
+ * Business contacts kept only where an opened page shows them: a phone or street address that none of these pages
+ * carries is removed, as are emails and identifiers. For rows whose point is the contacts (the name, address and phone match).
+ */
+export function scrubContacts(t, shownOn) {
+  // Kept phones are set aside while addresses are matched, so a street pattern can't start inside a phone number.
+  const kept = [];
+  const out = redact(String(t).replace(/\u0000/g, ""))
+    .replace(EMAIL, "[email removed]")
+    .replace(PHONE, (m) => (shownOn.some((p) => shows(p, "phone", m)) ? `\u0000${kept.push(m) - 1}\u0000` : "[phone removed]"))
+    .replace(STREET, (m) => (shownOn.some((p) => shows(p, "address", m)) ? m : "[address removed]"));
+  return out.replace(/\u0000(\d+)\u0000/g, (_m, i) => kept[Number(i)]);
+}
+
 /** Whether an opened page shows an address or phone. Phones match on their digits, addresses on the street line. */
 export function shows(page, type, value) {
   if (!page?.opened || page.unreadable) return false;
@@ -625,6 +639,11 @@ const hostOf = (u) => {
     return "";
   }
 };
+/** "google" for a Google profile host, "social" for a social network, else "". */
+export function hostKind(url) {
+  const h = hostOf(url);
+  return SOCIAL_HOST.test(h) ? "social" : GOOGLE_HOST.test(h) ? "google" : "";
+}
 /** A page fills only the box its host belongs to: Facebook is social, a Google page is the Google profile. */
 export function rightBox(kind, url) {
   const h = hostOf(url);
@@ -651,7 +670,7 @@ export function capImpact(impact, r) {
 
 // ---- handler ----------------------------------------------------------------------------------
 
-async function callOnce(env, fetchImpl, body) {
+export async function callOnce(env, fetchImpl, body) {
   let res;
   try {
     res = await fetchImpl("https://api.anthropic.com/v1/messages", {
