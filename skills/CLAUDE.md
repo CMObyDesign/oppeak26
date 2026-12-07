@@ -53,7 +53,7 @@ At $47, `proposal-drafter` and `meeting-notes-extractor` are NEVER loaded. They 
 
 ### $297 BGA Part 1 (full-body depth)
 
-All seven CFO skills load on every path, in the priority order shown below. Conditional gates stated inline in the prompt — `financial-statement-analyzer` requires uploaded documents; `meeting-notes-extractor` mines the pre-call narrative only; `proposal-drafter` never emits a proposal in Part 1 (Liz's approval gate).
+All seven CFO skills load on every path, in the priority order shown below. Conditional gates stated inline in the prompt — `financial-statement-analyzer` requires uploaded documents; `meeting-notes-extractor` mines the pre-call narrative only; `proposal-drafter` never emits a proposal in Part 1 (the advisor's approval gate: Miguel or the CFO By Design advisor).
 
 | Path | Skills loaded (priority order) |
 |---|---|
