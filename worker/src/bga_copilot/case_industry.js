@@ -131,7 +131,8 @@ export function parseBriefReply(text, pages, c) {
     const section = SECTIONS.includes(x?.section) ? x.section : "";
     const point = scrub(str(x?.point, 400));
     const src = sourceOf(x, pages);
-    if (!section || !point || !src || ADVICE.test(point) || perSection[section] >= PER_SECTION) { dropped++; continue; }
+    // A point's figures come from its own quote: "Demand fell 40%" never stands on a quote saying 18%.
+    if (!section || !point || !src || ADVICE.test(point) || !claimFits(point, src.quote) || perSection[section] >= PER_SECTION) { dropped++; continue; }
     perSection[section]++;
     points.push({ id: `I${points.length + 1}`, section, point, affects: section === "whats_new" && AFFECTS.includes(x?.affects) ? x.affects : "", ...src });
   }
@@ -155,7 +156,12 @@ export function parseBriefReply(text, pages, c) {
     const opened = Boolean(page?.opened && !page.unreadable && !hostKind(page.url));
     // A licence answer rests on an opened page; without one it can only say "unclear".
     const required = opened && REQUIRED.includes(l?.required) ? l.required : "unclear";
-    licensing.push({ state, board: scrub(str(l?.board, 160)), required, note: scrub(str(l?.note, 300)), url: opened ? page.url : "", grade: opened ? gradeOf(page, "") : "" });
+    // Without a usable source the answer's own words go too: they would read as established.
+    if (!opened) {
+      licensing.push({ state, board: "", required: "unclear", note: "Not confirmed: no readable page backed this answer. Check with the state board.", url: "", grade: "" });
+      continue;
+    }
+    licensing.push({ state, board: scrub(str(l?.board, 160)), required, note: scrub(str(l?.note, 300)), url: page.url, grade: gradeOf(page, "") });
   }
   for (const s of c.states) if (!licensing.some((x) => x.state === s)) licensing.push({ state: s, board: "", required: "unclear", note: "Not covered in this run.", url: "", grade: "" });
   licensing.forEach((l, i) => (l.id = `L${i + 1}`));

@@ -211,6 +211,20 @@ describe("industry brief: what this means for this client", () => {
     assert.equal(withUnit(4, "weeks"), "4 weeks");
   });
 
+  it("a point's figures must be in its own quote", () => {
+    const b = parseBriefReply(JSON.stringify({ ...REPLY, points: [pt("demand", "Demand fell 40%.", SEIA, "Demand fell 18% year over year"), pt("demand", "Demand fell 18%.", SEIA, "Demand fell 18% year over year")] }), seenPages(BLOCKS), C);
+    assert.deepEqual(b.points.map((x) => x.point), ["Demand fell 18%."]);
+  });
+
+  it("an unsourced licensing answer keeps none of its own words", () => {
+    const b = parseBriefReply(JSON.stringify({ ...REPLY, licensing: [{ state: "Kansas", board: "None", required: "none", note: "No license is required in Kansas.", url: "" }] }), seenPages(BLOCKS), C);
+    const ks = b.licensing.find((l) => l.state === "Kansas");
+    assert.equal(ks.required, "unclear");
+    assert.equal(ks.board, "");
+    assert.doesNotMatch(ks.note, /No license is required/);
+    assert.doesNotMatch(fitRequest(C, b), /No license is required/);
+  });
+
   it("keeps a rule stated as an obligation; drops advice to the client", () => {
     const out = parseFitReply(JSON.stringify({ points: [
       { kind: "risk", text: "Contractors must hold a license in Kansas cities.", rests_on: ["L1"] },
