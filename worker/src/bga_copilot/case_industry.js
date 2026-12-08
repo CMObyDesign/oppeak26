@@ -112,7 +112,8 @@ const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : typeof v =
 function figureIn(n, quote) {
   const q = String(quote).replace(/,/g, "");
   const parts = new Set([String(n), n.toFixed(2), n.toFixed(1)]);
-  return [...parts].some((p) => new RegExp(`(^|[^\\d.])${p.replace(".", "\\.")}(?![\\d])`).test(q));
+  // The whole number: "12" must not match inside "12.5", nor "2.5" inside "12.5".
+  return [...parts].some((p) => new RegExp(`(^|[^\\d.])${p.replace(".", "\\.")}(?!\\d|\\.\\d)`).test(q));
 }
 
 /** The brief, kept only where an opened, named source backs it. Ids (I1…, B1…) are what the client part cites. */
@@ -156,6 +157,7 @@ export function parseBriefReply(text, pages, c) {
     licensing.push({ state, board: scrub(str(l?.board, 160)), required, note: scrub(str(l?.note, 300)), url: opened ? page.url : "", grade: opened ? gradeOf(page, "") : "" });
   }
   for (const s of c.states) if (!licensing.some((x) => x.state === s)) licensing.push({ state: s, board: "", required: "unclear", note: "Not covered in this run.", url: "", grade: "" });
+  licensing.forEach((l, i) => (l.id = `L${i + 1}`));
   return {
     label: scrub(str(p.label, 120)) || c.industry,
     industry: c.industry,
@@ -170,8 +172,14 @@ export function parseBriefReply(text, pages, c) {
   };
 }
 
+/** Licensing for exactly the states asked (when given): a reused brief never answers for a state it didn't cover. */
+function licensingFor(rows, states) {
+  const out = states ? states.map((s) => rows.find((l) => l.state.toLowerCase() === s.toLowerCase()) ?? { state: s, board: "", required: "unclear", note: "Not covered by the saved brief. Write a fresh brief to check it.", url: "", grade: "" }) : rows;
+  return out.map((l, i) => ({ ...l, id: `L${i + 1}` }));
+}
+
 /** A brief the portal kept, re-checked before it is used again (it came back from storage, not from the tools). */
-export function cleanStoredBrief(b) {
+export function cleanStoredBrief(b, states = null) {
   if (!b || typeof b !== "object") return null;
   const web = (u) => (/^https?:\/\//i.test(str(u, 500)) ? str(u, 500) : "");
   const points = list(b.points, SECTIONS.length * PER_SECTION)
@@ -188,18 +196,18 @@ export function cleanStoredBrief(b) {
     built_on: /^\d{4}-\d{2}-\d{2}$/.test(str(b.built_on, 10)) ? str(b.built_on, 10) : "",
     points,
     benchmarks,
-    licensing: list(b.licensing, 6).map((l) => ({ state: scrub(str(l?.state, 40)), board: scrub(str(l?.board, 160)), required: REQUIRED.includes(l?.required) ? l.required : "unclear", note: scrub(str(l?.note, 300)), url: web(l?.url), grade: str(l?.grade, 20) })).filter((l) => l.state),
+    licensing: licensingFor(list(b.licensing, 6).map((l) => ({ state: scrub(str(l?.state, 40)), board: scrub(str(l?.board, 160)), required: REQUIRED.includes(l?.required) ? l.required : "unclear", note: scrub(str(l?.note, 300)), url: web(l?.url), grade: str(l?.grade, 20) })).filter((l) => l.state), states),
     look_into: list(b.look_into, 6).map((t) => scrub(str(t, 120))).filter(Boolean),
   };
 }
 
 export const FIT_SYSTEM = `You read an industry brief against ONE client for the CFO by Design team, before a Business Growth
 Analysis. You get the client's confirmed goal, their verified numbers, and the brief's points (I1, I2…) and
-benchmarks (B1, B2…). Say what the brief means for THIS client: where they sit against a benchmark, a change that
+benchmarks (B1, B2…) and licensing by state (L1, L2…). Say what the brief means for THIS client: where they sit against a benchmark, a change that
 helps or threatens their goal, a rule or licence they must meet, a question to ask them.
 
 Rules:
-- Every point names the brief items it rests on ("rests_on": ["I3","B1"]). Nothing from outside the brief.
+- Every point names the brief items it rests on ("rests_on": ["I3","B1","L1"]). Nothing from outside the brief.
 - Figures only from the client's verified numbers or the brief. Compare with a benchmark's range; never call a
   range a target.
 - Described, not advised: no "should", no recommendations. The advisor decides.
@@ -217,7 +225,7 @@ export function fitRequest(c, brief) {
   L.push(`\nTHE BRIEF: ${brief.label} (written ${brief.built_on || "date unknown"})`);
   for (const x of brief.points) L.push(`- ${x.id} [${x.section}${x.affects ? `, affects ${x.affects}` : ""}] ${x.point} (${x.publisher}, ${x.as_of || "undated"})`);
   for (const b of brief.benchmarks) L.push(`- ${b.id} [benchmark] ${b.metric}: ${b.low} to ${b.high} ${b.unit} (${b.publisher})`);
-  for (const l of brief.licensing) L.push(`- [licensing] ${l.state}: ${l.required}${l.board ? `, ${l.board}` : ""}. ${l.note}`);
+  for (const l of brief.licensing) L.push(`- ${l.id} [licensing] ${l.state}: ${l.required}${l.board ? `, ${l.board}` : ""}. ${l.note}`);
   L.push("\nAnswer as JSON only.");
   return L.join("\n");
 }
@@ -230,7 +238,7 @@ export function parseFitReply(text, c, brief) {
   let p;
   try { p = JSON.parse(text.slice(start, end + 1)); } catch { return null; }
   if (!p || typeof p !== "object") return null;
-  const ids = new Map([...brief.points.map((x) => [x.id, `${x.point} ${x.quote}`]), ...brief.benchmarks.map((b) => [b.id, `${b.metric} ${b.low} ${b.high} ${b.unit} ${b.quote}`])]);
+  const ids = new Map([...brief.points.map((x) => [x.id, `${x.point} ${x.quote}`]), ...brief.benchmarks.map((b) => [b.id, `${b.metric} ${b.low} ${b.high} ${b.unit} ${b.quote}`]), ...brief.licensing.map((l) => [l.id, `${l.state} ${l.board} ${l.note}`])]);
   const numbersText = c.numbers.map((n) => `${n.value} ${n.period}`).join(" ");
   const points = [];
   for (const x of list(p.points, 10)) {
@@ -262,7 +270,7 @@ export async function handleReadIndustry(request, env, { checkPassword, fetchImp
   const model = env.CLAUDE_MODEL || "claude-sonnet-4-6";
   const usage = { input: 0, output: 0, cache_write: 0, cache_read: 0 };
   let searches = 0;
-  let brief = cleanStoredBrief(c.brief);
+  let brief = cleanStoredBrief(c.brief, c.states);
   const researched = !brief;
   if (!brief) {
     const messages = [{ role: "user", content: industryRequest(c) }];

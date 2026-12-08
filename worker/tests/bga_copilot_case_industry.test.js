@@ -126,6 +126,31 @@ describe("industry brief: what is kept", () => {
     assert.equal(b.licensing[0].grade, "official");
   });
 
+  it("a benchmark figure must be the whole number in the quote (12 is not 12.5)", () => {
+    const page = [...fetched("f9", "https://www.bls.gov/x", "Margins ran 12.5% to 18.9% in 2025.")];
+    const c2 = cleanIndustryBody({ contactId: "c1", industry: "Solar" });
+    const b = (low, high) => parseBriefReply(JSON.stringify({ points: [pt("demand", "x", IRS, "ends for expenditures made after December 31, 2025")], benchmarks: [{ metric: "Margin", low, high, unit: "%", publisher: "BLS", url: "https://www.bls.gov/x", quote: "Margins ran 12.5% to 18.9%" }] }), seenPages([...BLOCKS, ...page]), c2).benchmarks;
+    assert.equal(b(12, 18).length, 0);
+    assert.equal(b(2.5, 8.9).length, 0);
+    assert.equal(b(12.5, 18.9).length, 1);
+  });
+
+  it("licensing lines carry ids a client point can rest on", () => {
+    const b = brief();
+    assert.deepEqual(b.licensing.map((l) => l.id), ["L1", "L2"]);
+    assert.match(fitRequest(C, b), /- L1 \[licensing\] Kansas: local/);
+    const out = parseFitReply(JSON.stringify({ points: [{ kind: "context", text: "Kansas needs only city permits.", rests_on: ["L1"] }] }), C, b);
+    assert.deepEqual(out.points.map((p) => p.rests_on), [["L1"]]);
+  });
+
+  it("a reused brief answers licensing only for this client's states", () => {
+    const stored = JSON.parse(JSON.stringify(brief()));
+    const b = cleanStoredBrief(stored, ["Missouri", "Texas"]);
+    assert.deepEqual(b.licensing.map((l) => [l.id, l.state, l.required]), [["L1", "Missouri", "unclear"], ["L2", "Texas", "unclear"]]);
+    assert.match(b.licensing[1].note, /Not covered by the saved brief/);
+    assert.equal(cleanStoredBrief(stored, ["Kansas"]).licensing[0].required, "local");
+  });
+
   it("dates the brief and keeps the topics to look into", () => {
     const b = brief();
     assert.match(b.built_on, /^\d{4}-\d{2}-\d{2}$/);
