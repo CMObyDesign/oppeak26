@@ -15,6 +15,7 @@ import { fetchGhlContact, json } from "./case_handlers.js";
 import { callClaudeStreamed } from "./claude_stream.js";
 import { getServicesCatalog } from "./services_catalog.js";
 import { OUR_ENGAGEMENT_RULE } from "./our_engagement.js";
+import { STORIES, storiesBlock, parseSeenBefore } from "./story_match.js";
 
 export const FINDING_KINDS = ["weak_spot", "threat", "opportunity", "strength"];
 export const VITAL_SIGNS = ["Money", "Customers", "Operations", "People"];
@@ -88,7 +89,8 @@ An advisor reads it in two minutes, then acts on it. It is NOT sent to the clien
 
 You get: CONFIRMED facts (a person confirmed them), VERIFIED numbers (a person picked them, with their source
 document), UNCONFIRMED items (suggestions nobody has confirmed yet), the story of how the business got here,
-a reading of every document, the team's notes, warnings, and the CFO by Design service catalog.
+a reading of every document, the team's notes, warnings, the CFO by Design service catalog, and OUR STORIES
+(CFO by Design's past clients).
 
 Reply with JSON only:
 {"findings":[{"kind":"weak_spot|threat|opportunity|strength","vital_sign":"Money|Customers|Operations|People",
@@ -101,7 +103,9 @@ Reply with JSON only:
    "from_finding":"<the finding it answers, short>","owner":"Advisor|Accounting|Client|Advisor and client",
    "due":"Week <1-13>","number":"<the number this action moves>","start":"<where it is now>","target":"<where it should be by the due week>",
    "service_id":"<a catalog service_id when one fits, else empty>","while_waiting":<true when the client can start it now, without waiting on a lender, CPA or document>}],
- "client_view":{"title":"<plain title for the owner>","intro":"<2 sentences>","steps":["<plain step>"],"closing":"<1 sentence>"}}
+ "client_view":{"title":"<plain title for the owner>","intro":"<2 sentences>","steps":["<plain step>"],"closing":"<1 sentence>"},
+ "seen_before":[{"story_id":"<an id from OUR STORIES>","why":"<what in this case fits the story's Spot this line, in one line>",
+   "source":"<the source that shows it in THIS case, same rules as a finding's source>"}]}
 
 Voice:
 - Take a position. You are the CFO in the room, not a neutral observer. Say what is wrong, what matters most,
@@ -139,6 +143,10 @@ Rules:
   "Reviews: …", "The business online"): owned property with equity is a capital option, recorded loans, liens
   and UCC filings are risks, and reviews and online presence feed marketing findings. Use them when they add
   something the documents don't, cite them like a document, and treat them as public claims, not verified facts.
+- Seen before: list a story only when this case clearly shows its "Spot this" pattern, and say why from this
+  case's own sources. Most cases match none; then "seen_before" is []. At most 3. A story is never a source or a
+  fact about this client: don't cite it in findings, evidence, actions or the path, and never mention it in the
+  client view.
 - The client view uses plain words, no internal flags, no unconfirmed numbers, no source notes, no jargon.
   Never say "Balanced Scorecard" or "OKR".
 ${OUR_ENGAGEMENT_RULE}
@@ -205,6 +213,7 @@ export function buildRoadmapContent(c, catalog) {
   }
   L.push("\nSERVICE CATALOG (service_id: what it solves):");
   for (const s of catalog) L.push(`- ${s.service_id}: ${s.name}. ${String(s.problem_solved ?? "").slice(0, 300)}`);
+  L.push(storiesBlock());
   L.push("\nAnswer as JSON only.");
   return L.join("\n");
 }
@@ -344,7 +353,9 @@ export function parseRoadmapReply(text, c, catalog) {
     steps: (Array.isArray(cv.steps) ? cv.steps : []).map((s) => forClient(clean(s, 300))).filter(Boolean).slice(0, 6),
     closing: forClient(clean(cv.closing, 300)),
   };
-  return { findings: capFindings(findings, MAX_FINDINGS), path, actions, client_view, dropped };
+  // Our stories this case matches (advisor side only); [] is "no match".
+  const seen_before = parseSeenBefore(p.seen_before, { okSource, fits: (t) => claimFits(t, allKnown), clean });
+  return { findings: capFindings(findings, MAX_FINDINGS), path, actions, client_view, dropped, seen_before, stories_checked: STORIES.length };
 }
 
 /** Keeps the first n findings, but never cuts the only strength or the only opportunity to make room. */

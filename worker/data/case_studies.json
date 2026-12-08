@@ -1,0 +1,46 @@
+{
+  "_about": "CFO by Design's own stories, for Solomon's story match on the roadmap (advisor side only). Copied from the Affiliate Back Office (affiliate-back-office/src/caseStudies.ts, Nov 22, 2026). When Miguel approves a story there, set approved to true here too. Describe the business, never name it. No prices.",
+  "stories": [
+    {
+      "id": "restaurant-group",
+      "title": "Restaurant group, 4 locations, $6M in sales",
+      "situation": "A restaurant group doing $6M a year across four locations. Busy, but the two partners had poor credit, weak financials and some bad debt decisions behind them, and the debt payments were taking most of what came in.",
+      "did": [
+        "Looked at every funding source the business could qualify for, not just banks.",
+        "Found a bridge of more than $600K.",
+        "Consolidated the debt into one payment over 36 months."
+      ],
+      "result": "$900K+ kept in the business in year one",
+      "spot": "An owner who says “we’re busy, but there’s never any cash.”",
+      "service_id": "capital",
+      "approved": false
+    },
+    {
+      "id": "sports-complex",
+      "title": "Sports complex, 4 locations, hit by Covid",
+      "situation": "A sports complex doing $1.5M a year across four locations. The two partners had poor credit and weak financials, and Covid had just hit their industry. They wanted to buy, and the bank said no.",
+      "did": [
+        "Looked at every private funding source the business could qualify for.",
+        "Arranged purchase financing of more than $650K."
+      ],
+      "result": "$650K+ to close the purchase the bank turned down",
+      "spot": "An owner turned down by a bank for a deal they still believe in.",
+      "service_id": "capital",
+      "approved": false
+    },
+    {
+      "id": "marketing-company",
+      "title": "Marketing company, $700K in revenue",
+      "situation": "A marketing company doing $700K a year. It was growing, but had no financial controls, no accountability measures, no financial model, high payroll, poor credit and no financing.",
+      "did": [
+        "Delivered a full Business Growth Analysis.",
+        "Arranged a $50K bridge for breathing room.",
+        "Started an ongoing CFO engagement to rebuild the basics."
+      ],
+      "result": "$50K bridge while the foundation was rebuilt, then an ongoing CFO",
+      "spot": "An owner who’s growing but can’t say where the money goes.",
+      "service_id": "consulting_planning",
+      "approved": false
+    }
+  ]
+}
