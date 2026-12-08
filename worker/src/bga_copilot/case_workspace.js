@@ -40,6 +40,8 @@ export const FIXED_FACTS = [
   { key: "owner", question: "Who owns the business?" },
   // A DBA is the same business: once confirmed, every name here counts as the client's on documents.
   { key: "names", question: "What is the legal name, and what other names does the business use (DBAs)?" },
+  // The industry brief attaches once this is confirmed (business-online v2 §5.4).
+  { key: "industry", question: "What industry is the business in?" },
 ];
 const MAX_FACTS = 12;
 export const PERIOD_TYPES = ["full_year", "part_year", "trailing_12", "point_in_time", "stated_annual", "forecast", "unknown"];
@@ -289,7 +291,9 @@ Rules:
 - names: the legal entity name and every other name the business uses (DBA, trade or assumed names), as
   "Legal: <name>. Also uses: <name>, <name>." from a filing or document that shows it. When documents use names
   that don't match and no source says one is a DBA of the other, leave it empty: it becomes a question.
-- facts: always include goal, challenge, owner and names, then up to 8 questions a lender or advisor must have answered
+- industry: a plain industry name ("Solar installation"), plus the NAICS business activity code when a tax return
+  shows one, as "Solar installation (NAICS 238210)". From the documents or notes; never guessed from the name alone.
+- facts: always include goal, challenge, owner, names and industry, then up to 7 questions a lender or advisor must have answered
   (who a named person is, which entity holds an asset, whether taxes owed were paid, what months a statement
   covers, whether demand is signed orders). Suggest an answer only when a document or note states it, and name
   that source. Otherwise leave suggested and source empty: it becomes a question for the client.

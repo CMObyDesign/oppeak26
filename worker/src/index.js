@@ -105,6 +105,7 @@ import { handleWorkspaceRoadmap } from "./bga_copilot/case_roadmap.js";
 import { handleWorkspaceRedteam, handleWorkspaceChallenge, handleWorkspacePrep } from "./bga_copilot/case_deliver.js";
 import { handleReadOnline } from "./bga_copilot/case_online.js";
 import { handleReadMarketing } from "./bga_copilot/case_marketing.js";
+import { handleReadIndustry } from "./bga_copilot/case_industry.js";
 import { handleStaffAsk } from "./staff_ask.js";
 import { bgaStatusUpdate } from "./bga_status.js";
 import { PAID_47_SKILLS_SECTION } from "./paid47_skills.js";
@@ -8913,6 +8914,9 @@ async function routeFetch(request, env, ctx) {
     }
     if (path === "/asksolomon/case/read-marketing") {
       return handleReadMarketing(request, env, { checkPassword: checkConsolePassword });
+    }
+    if (path === "/asksolomon/case/read-industry") {
+      return handleReadIndustry(request, env, { checkPassword: checkConsolePassword });
     }
     if (path === "/asksolomon/ask") {
       return handleStaffAsk(request, env, { checkPassword: checkConsolePassword });

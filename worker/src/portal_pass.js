@@ -37,6 +37,7 @@ const EXACT = new Map([
   ["/asksolomon/case/workspace-prep", POST],
   ["/asksolomon/case/read-online", POST],
   ["/asksolomon/case/read-marketing", POST],
+  ["/asksolomon/case/read-industry", POST],
   ["/asksolomon/case/generate-roadmap-draft", POST],
   ["/asksolomon/case/update-roadmap-section", POST],
   ["/asksolomon/case/challenge-roadmap", POST],
