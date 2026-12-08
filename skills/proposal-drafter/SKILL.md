@@ -87,21 +87,21 @@ Run the proposal through these filters:
 - Are numbers in the first half of every section? (If not, rewrite.)
 - Any banned word present? (Cut and rewrite.)
 - Is there a walk-away point named? (If not, add.)
-- Has Liz reviewed? (Hard gate — Liz approves all CFOBD proposals per spark-team rules.)
+- Has the advisor reviewed it? (Hard gate: every CFOBD proposal passes the advisor's approval gate, Miguel or the CFO By Design advisor.)
 
 ## Proactive Triggers
 
-- **Discovery call had no specific numbers** → flag to Liz; proposal can't be written; reschedule with intake questions before drafting
+- **Discovery call had no specific numbers** → flag to the advisor; proposal can't be written; reschedule with intake questions before drafting
 - **Scope > $5K/mo with no setup fee** → flag economic mismatch; setup fee aligns work effort to up-front cash
 - **Engagement crosses into tax representation territory** → split into CFOBD retainer + recommended tax counsel; don't bundle
 - **Prospect mentioned MCAs in discovery** → make sure `debt-restructure-analyzer` work is scoped in or out explicitly; do not leave ambiguous
-- **No Liz sign-off before send** → hard stop; CFOBD proposals always pass through Liz per spark-team rules
+- **No advisor sign-off before send** → hard stop; CFOBD proposals always pass the advisor's approval gate (Miguel or the CFO By Design advisor)
 
 ## Output Artifacts
 
 | When you ask for... | You get... |
 |---|---|
-| "Draft the proposal for [prospect]" | Full proposal: opener, scope, investment, out-of-scope, decision frame — story-first, voice-checked, ready for Liz review |
+| "Draft the proposal for [prospect]" | Full proposal: opener, scope, investment, out-of-scope, decision frame — story-first, voice-checked, ready for the advisor's review |
 | "Convert this SWOT into a retainer pitch" | SWOT-to-retainer proposal that re-uses diagnostic language verbatim |
 | "Build the engagement letter" | Engagement letter version: scope, fees, terms, cancellation, signature block |
 | "Quick proposal voice-check" | Pass/fail against the 5 voice rules with specific rewrites for fails |
@@ -110,8 +110,8 @@ Run the proposal through these filters:
 
 - Bottom line first — proposal opens with the problem in their words, not yours
 - Numbers up front in every section
-- Confidence tagging not in the proposal itself, but in the internal hand-off note to Liz: 🟢 numbers confirmed / 🟡 inferred / 🔴 estimated
-- Always end the internal hand-off with: "Liz to review and approve before send."
+- Confidence tagging not in the proposal itself, but in the internal hand-off note to the advisor: 🟢 numbers confirmed / 🟡 inferred / 🔴 estimated
+- Always end the internal hand-off with: "Advisor to review and approve before send."
 
 ## Related Skills
 

@@ -45,3 +45,14 @@ describe("CFO skills in the BGA", () => {
     assert.equal(skillsFor("nope"), "");
   });
 });
+
+describe("bundled skills: approvals go through the advisor", () => {
+  it("no skill names Liz as the one who reviews or approves", () => {
+    for (const [name, body] of Object.entries(SKILLS)) assert.doesNotMatch(body, /\bLiz\b/, name);
+  });
+
+  it("the proposal drafter keeps its hard gate, now the advisor's", () => {
+    assert.match(SKILLS["proposal-drafter"], /advisor's approval gate/);
+    assert.match(SKILLS["proposal-drafter"], /Advisor to review and approve before send\./);
+  });
+});
