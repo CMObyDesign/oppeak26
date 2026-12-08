@@ -133,6 +133,11 @@ describe("industry brief: what is kept", () => {
     assert.equal(b(12, 18).length, 0);
     assert.equal(b(2.5, 8.9).length, 0);
     assert.equal(b(12.5, 18.9).length, 1);
+    assert.equal(b(12.49, 18.9).length, 0); // a rounded value is not the source's value
+    const big = [...fetched("f8", "https://www.bls.gov/y", "Revenue ranged from $1,500 to $12,000 a month.")];
+    const k = (low, high) => parseBriefReply(JSON.stringify({ benchmarks: [{ metric: "Revenue", low, high, unit: "$", publisher: "BLS", url: "https://www.bls.gov/y", quote: "from $1,500 to $12,000 a month" }] }), seenPages([...BLOCKS, ...big]), c2).benchmarks;
+    assert.equal(k(1500, 12000).length, 1);
+    assert.equal(k(1, 12).length, 0);
   });
 
   it("licensing lines carry ids a client point can rest on", () => {

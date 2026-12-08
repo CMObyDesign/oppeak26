@@ -108,12 +108,10 @@ function sourceOf(x, pages) {
 }
 
 const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && /^-?[\d,.]+$/.test(v.trim()) ? Number(v.replace(/,/g, "")) : NaN);
-/** "12.5" matches "12.5%", "$12.50" or "12.50"; 1500 matches "1,500". */
+/** The figure is one of the quote's numbers, compared by value: "12.5" matches "12.5%" or "12.50", never "12" or "12.46". */
 function figureIn(n, quote) {
-  const q = String(quote).replace(/,/g, "");
-  const parts = new Set([String(n), n.toFixed(2), n.toFixed(1)]);
-  // The whole number: "12" must not match inside "12.5", nor "2.5" inside "12.5".
-  return [...parts].some((p) => new RegExp(`(^|[^\\d.])${p.replace(".", "\\.")}(?!\\d|\\.\\d)`).test(q));
+  const tokens = String(quote).replace(/(\d),(?=\d{3}\b)/g, "$1").match(/\d+(?:\.\d+)?/g) ?? [];
+  return tokens.some((t) => Number(t) === n);
 }
 
 /** The brief, kept only where an opened, named source backs it. Ids (I1…, B1…) are what the client part cites. */
