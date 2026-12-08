@@ -2,7 +2,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-import { withUnit, INDUSTRY_SYSTEM, FIT_SYSTEM, SECTIONS, MAX_SEARCHES, cleanIndustryBody, cleanStoredBrief, fitRequest, handleReadIndustry, industryRequest, industryTools, parseBriefReply, parseFitReply } from "../src/bga_copilot/case_industry.js";
+import { MARKETING_SECTIONS, MARKETING_SYSTEM, MARKETING_FIT_SYSTEM, sameIndustry, withUnit, INDUSTRY_SYSTEM, FIT_SYSTEM, SECTIONS, MAX_SEARCHES, cleanIndustryBody, cleanStoredBrief, fitRequest, handleReadIndustry, industryRequest, industryTools, parseBriefReply, parseFitReply } from "../src/bga_copilot/case_industry.js";
 import { seenPages } from "../src/bga_copilot/case_online.js";
 import { FIXED_FACTS } from "../src/bga_copilot/case_workspace.js";
 import { isAllowlisted } from "../src/portal_pass.js";
@@ -316,5 +316,78 @@ describe("industry brief: the handler", () => {
     } finally { s.restore(); }
     const bad = new Request("https://x/asksolomon/case/read-industry", { method: "POST", body: "{}" });
     assert.equal((await handleReadIndustry(bad, env, { checkPassword })).status, 401);
+  });
+});
+
+describe("industry brief: marketing mode", () => {
+  const WS = "https://www.wordstream.test/benchmarks";
+  const MB = [...BLOCKS, ...fetched("m1", WS, "Home services cost per lead ran $50 to $90 in 2026. Most buyers read reviews before calling.")];
+  const CM = cleanIndustryBody({ contactId: "c1", mode: "marketing", industry: "Solar installation", naics: "238210", states: ["Kansas"], goal: "More leads.", review: [{ area: "reviews", status: "needs_work", finding: "4 reviews, newest 4 years old." }, { area: "bogus", status: "nope" }] });
+  const MREPLY = {
+    label: "Solar installation marketing",
+    points: [
+      pt("reputation", "Most buyers read reviews before calling.", WS, "Most buyers read reviews before calling"),
+      pt("rules_tax", "A foundation heading is not a marketing one.", IRS, "ends for expenditures made after December 31, 2025"),
+    ],
+    benchmarks: [{ metric: "Cost per lead", low: 50, high: 90, unit: "$", publisher: "WordStream", url: WS, quote: "cost per lead ran $50 to $90" }],
+    licensing: [{ state: "Kansas", required: "local", url: KS }],
+    look_into: ["Google Local Services Ads"],
+  };
+  const mb = () => parseBriefReply(JSON.stringify(MREPLY), seenPages(MB), CM);
+
+  it("takes the review rows, drops states, and asks for a marketing brief", () => {
+    assert.equal(CM.mode, "marketing");
+    assert.deepEqual(CM.states, []);
+    assert.deepEqual(CM.review, [{ area: "reviews", status: "needs_work", finding: "4 reviews, newest 4 years old." }]);
+    assert.match(industryRequest(CM), /Write the marketing brief for: Solar installation/);
+    assert.doesNotMatch(industryRequest(CM), /licensing/);
+    assert.equal(cleanIndustryBody({ contactId: "c1", industry: "x" }).mode, "foundation");
+  });
+
+  it("keeps only marketing headings, no licensing, and marks the brief as marketing", () => {
+    const b = mb();
+    assert.equal(b.mode, "marketing");
+    assert.deepEqual(b.points.map((x) => x.section), ["reputation"]);
+    assert.deepEqual(b.licensing, []);
+    assert.deepEqual(b.benchmarks.map((x) => [x.metric, x.low, x.high]), [["Cost per lead", 50, 90]]);
+    for (const sec of MARKETING_SECTIONS) assert.ok(MARKETING_SYSTEM.includes(sec), sec);
+  });
+
+  it("a stored brief keeps its mode, and a brief of one mode never stands in for the other", () => {
+    const stored = cleanStoredBrief(JSON.parse(JSON.stringify(mb())));
+    assert.equal(stored.mode, "marketing");
+    assert.equal(stored.points.length, 1);
+    assert.equal(sameIndustry(stored, CM), true);
+    assert.equal(sameIndustry(stored, C), false); // C is a foundation request
+    const old = cleanStoredBrief(JSON.parse(JSON.stringify(brief())));
+    assert.equal(old.mode, "foundation"); // briefs from before modes are foundation briefs
+    assert.equal(sameIndustry(old, CM), false);
+  });
+
+  it("the client part compares with the review, and its figures may come from the review", () => {
+    const t = fitRequest(CM, mb());
+    assert.match(t, /THE CLIENT'S MARKETING REVIEW:\n- reviews: needs_work\. 4 reviews, newest 4 years old\./);
+    assert.match(MARKETING_FIT_SYSTEM, /their own marketing review/);
+    const out = parseFitReply(JSON.stringify({ points: [
+      { kind: "risk", text: "Buyers read reviews first, and this business has 4 reviews, the newest 4 years old.", rests_on: ["I1"] },
+      { kind: "context", text: "Leads here cost $50 to $90.", rests_on: ["B1"] },
+      { kind: "risk", text: "Leads cost $300.", rests_on: ["B1"] },
+    ] }), CM, mb());
+    assert.deepEqual(out.points.map((x) => x.text), ["Buyers read reviews first, and this business has 4 reviews, the newest 4 years old.", "Leads here cost $50 to $90."]);
+  });
+
+  it("the handler uses the marketing prompts in marketing mode", async () => {
+    const s = stub([
+      { content: [...MB, { type: "text", text: JSON.stringify(MREPLY) }], stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1, server_tool_use: { web_search_requests: 4 } } },
+      { content: [{ type: "text", text: JSON.stringify({ points: [], client_questions: [] }) }], stop_reason: "end_turn", usage: {} },
+    ]);
+    try {
+      const j = await (await handleReadIndustry(req({ contactId: "c1", mode: "marketing", industry: "Solar installation", review: [] }), env, { checkPassword })).json();
+      assert.equal(j.success, true);
+      assert.equal(j.brief.mode, "marketing");
+      const claude = s.calls.filter((c) => c.url.includes("anthropic"));
+      assert.equal(claude[0].body.system, MARKETING_SYSTEM);
+      assert.equal(claude[1].body.system, MARKETING_FIT_SYSTEM);
+    } finally { s.restore(); }
   });
 });
