@@ -138,6 +138,11 @@ describe("industry brief: what is kept", () => {
     const k = (low, high) => parseBriefReply(JSON.stringify({ benchmarks: [{ metric: "Revenue", low, high, unit: "$", publisher: "BLS", url: "https://www.bls.gov/y", quote: "from $1,500 to $12,000 a month" }] }), seenPages([...BLOCKS, ...big]), c2).benchmarks;
     assert.equal(k(1500, 12000).length, 1);
     assert.equal(k(1, 12).length, 0);
+    const neg = [...fetched("f7", "https://www.bls.gov/z", "Margins ranged from -10% to -5%. Growth ran 10-20% a year.")];
+    const g = (low, high, quote) => parseBriefReply(JSON.stringify({ benchmarks: [{ metric: "M", low, high, unit: "%", publisher: "BLS", url: "https://www.bls.gov/z", quote }] }), seenPages([...BLOCKS, ...neg]), c2).benchmarks.length;
+    assert.equal(g(-10, -5, "from -10% to -5%"), 1);
+    assert.equal(g(5, 10, "from -10% to -5%"), 0); // a loss never becomes a positive benchmark
+    assert.equal(g(10, 20, "Growth ran 10-20% a year"), 1); // a dash between digits is a range
   });
 
   it("licensing lines carry ids a client point can rest on", () => {
@@ -180,6 +185,14 @@ describe("industry brief: what this means for this client", () => {
     assert.match(t, /- I3 \[demand\] Residential demand fell\./);
     assert.match(t, /- B1 \[benchmark\] Installed residential price: 2\.5 to 3\.2/);
     assert.match(FIT_SYSTEM, /rests_on/);
+  });
+
+  it("keeps a rule stated as an obligation; drops advice to the client", () => {
+    const out = parseFitReply(JSON.stringify({ points: [
+      { kind: "risk", text: "Contractors must hold a license in Kansas cities.", rests_on: ["L1"] },
+      { kind: "risk", text: "They must get a license now.", rests_on: ["L1"] },
+    ] }), C, brief());
+    assert.deepEqual(out.points.map((p) => p.text), ["Contractors must hold a license in Kansas cities."]);
   });
 
   it("keeps points that rest on real items, with figures from the brief or the numbers; drops advice", () => {

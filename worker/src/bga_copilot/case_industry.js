@@ -27,7 +27,8 @@ const PER_SECTION = 5;
 
 const str = (v, n) => (typeof v === "string" ? v.trim().slice(0, n) : "");
 const list = (v, n) => (Array.isArray(v) ? v.slice(0, n) : []);
-const ADVICE = /\b(should|must|recommend\w*|we advise|you need to)\b/i;
+// Advice, not a description. "Contractors must hold a license" is a rule and stays; "you must" is advice.
+const ADVICE = /\b(should|recommend\w*|we advise|you need to|you must|they must)\b/i;
 
 /** What the portal sends: the confirmed industry, the states that matter, and (for the client part) goal and numbers. */
 export function cleanIndustryBody(body) {
@@ -110,7 +111,8 @@ function sourceOf(x, pages) {
 const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && /^-?[\d,.]+$/.test(v.trim()) ? Number(v.replace(/,/g, "")) : NaN);
 /** The figure is one of the quote's numbers, compared by value: "12.5" matches "12.5%" or "12.50", never "12" or "12.46". */
 function figureIn(n, quote) {
-  const tokens = String(quote).replace(/(\d),(?=\d{3}\b)/g, "$1").match(/\d+(?:\.\d+)?/g) ?? [];
+  // A minus is a sign only when it starts the number ("-10% to -5%"); between digits it is a range ("10-20%").
+  const tokens = String(quote).replace(/(\d),(?=\d{3}\b)/g, "$1").replace(/\u2212/g, "-").match(/(?<![\d.])-?\d+(?:\.\d+)?/g) ?? [];
   return tokens.some((t) => Number(t) === n);
 }
 
