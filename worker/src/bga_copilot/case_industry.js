@@ -151,7 +151,8 @@ export function parseBriefReply(text, pages, c) {
     const state = wanted.get(str(l?.state, 40).toLowerCase());
     if (!state || licensing.some((x) => x.state === state)) continue;
     const page = pages.get(normUrl(l?.url));
-    const opened = Boolean(page?.opened && !page.unreadable);
+    // Same sources as a point: opened and readable, and never a social page or a Google listing.
+    const opened = Boolean(page?.opened && !page.unreadable && !hostKind(page.url));
     // A licence answer rests on an opened page; without one it can only say "unclear".
     const required = opened && REQUIRED.includes(l?.required) ? l.required : "unclear";
     licensing.push({ state, board: scrub(str(l?.board, 160)), required, note: scrub(str(l?.note, 300)), url: opened ? page.url : "", grade: opened ? gradeOf(page, "") : "" });
@@ -198,6 +199,8 @@ export function cleanStoredBrief(b, states = null) {
     benchmarks,
     licensing: licensingFor(list(b.licensing, 6).map((l) => ({ state: scrub(str(l?.state, 40)), board: scrub(str(l?.board, 160)), required: REQUIRED.includes(l?.required) ? l.required : "unclear", note: scrub(str(l?.note, 300)), url: web(l?.url), grade: str(l?.grade, 20) })).filter((l) => l.state), states),
     look_into: list(b.look_into, 6).map((t) => scrub(str(t, 120))).filter(Boolean),
+    // Pages the research couldn't read stay with the brief: reuse doesn't research them again.
+    check_by_hand: list(b.check_by_hand, 6).map((h) => ({ url: web(h?.url), why: scrub(str(h?.why, 160)) || "The page refused an automated read" })).filter((h) => h.url),
   };
 }
 

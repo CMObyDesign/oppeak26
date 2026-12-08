@@ -153,6 +153,20 @@ describe("industry brief: what is kept", () => {
     assert.deepEqual(out.points.map((p) => p.rests_on), [["L1"]]);
   });
 
+  it("a licensing answer never rests on a social page or a Google listing", () => {
+    const b = parseBriefReply(JSON.stringify({ ...REPLY, licensing: [{ state: "Kansas", board: "x", required: "none", note: "No license.", url: FB }] }), seenPages(BLOCKS), C);
+    assert.deepEqual(b.licensing.map((l) => [l.state, l.required, l.url]), [["Kansas", "unclear", ""], ["Missouri", "unclear", ""]]);
+  });
+
+  it("a reused brief keeps its pages to open by hand", () => {
+    const blocked = [{ type: "server_tool_use", id: "f6", name: "web_fetch", input: { url: "https://www.kslicense.gov/search" } }, { type: "web_fetch_tool_result", tool_use_id: "f6", content: { type: "web_fetch_tool_error", error_code: "url_not_accessible" } }];
+    const b = parseBriefReply(JSON.stringify(REPLY), seenPages([...BLOCKS, ...blocked]), C);
+    assert.equal(b.check_by_hand.length, 1);
+    const again = cleanStoredBrief(JSON.parse(JSON.stringify(b)), ["Kansas"]);
+    assert.deepEqual(again.check_by_hand, [{ url: "https://www.kslicense.gov/search", why: "The page refused an automated read" }]);
+    assert.deepEqual(cleanStoredBrief({ ...JSON.parse(JSON.stringify(b)), check_by_hand: [{ url: "javascript:alert(1)" }] }).check_by_hand, []);
+  });
+
   it("a reused brief answers licensing only for this client's states", () => {
     const stored = JSON.parse(JSON.stringify(brief()));
     const b = cleanStoredBrief(stored, ["Missouri", "Texas"]);
