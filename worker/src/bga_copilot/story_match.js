@@ -53,7 +53,8 @@ export function parseSeenBefore(raw, { okSource, fits, clean, stories = STORIES 
     const source = okSource(m?.source);
     if (!why || !source || !fits(why)) continue;
     seen.add(story.id);
-    out.push({ story_id: story.id, title: story.title, spot: story.spot, did: story.did, result: story.result, service_id: story.service_id, approved: story.approved, why, source });
+    // Redacted like a finding's source: a file name can carry an SSN or account number.
+    out.push({ story_id: story.id, title: story.title, spot: story.spot, did: story.did, result: story.result, service_id: story.service_id, approved: story.approved, why, source: clean(source, 300) });
     if (out.length >= MAX_MATCHES) break;
   }
   return out;

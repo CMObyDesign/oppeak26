@@ -100,6 +100,13 @@ describe("story match: what comes back", () => {
     assert.equal(out.length, MAX_MATCHES);
   });
 
+  it("redacts the source too: a file name can carry an SSN", () => {
+    const body = { ...BODY, documents: [...BODY.documents, { filename: "Owner SSN 123-45-6789.pdf", label: "ID", summary: "Owner ID." }] };
+    const out = parseRoadmapReply(JSON.stringify({ ...REPLY, seen_before: [{ story_id: "restaurant-group", why: "Never any cash.", source: "Owner SSN 123-45-6789.pdf" }] }), cleanRoadmapBody(body), CATALOG);
+    assert.equal(out.seen_before.length, 1);
+    assert.doesNotMatch(out.seen_before[0].source, /123-45-6789/);
+  });
+
   it("redacts the reason like every other line", () => {
     const out = reply([{ story_id: "marketing-company", why: "Growing, SSN 123-45-6789 on file, can't say where the money goes.", source: "Team note" }]);
     assert.doesNotMatch(out.seen_before[0].why, /123-45-6789/);
