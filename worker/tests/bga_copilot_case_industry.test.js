@@ -2,7 +2,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-import { INDUSTRY_SYSTEM, FIT_SYSTEM, SECTIONS, MAX_SEARCHES, cleanIndustryBody, cleanStoredBrief, fitRequest, handleReadIndustry, industryRequest, industryTools, parseBriefReply, parseFitReply } from "../src/bga_copilot/case_industry.js";
+import { withUnit, INDUSTRY_SYSTEM, FIT_SYSTEM, SECTIONS, MAX_SEARCHES, cleanIndustryBody, cleanStoredBrief, fitRequest, handleReadIndustry, industryRequest, industryTools, parseBriefReply, parseFitReply } from "../src/bga_copilot/case_industry.js";
 import { seenPages } from "../src/bga_copilot/case_online.js";
 import { FIXED_FACTS } from "../src/bga_copilot/case_workspace.js";
 import { isAllowlisted } from "../src/portal_pass.js";
@@ -199,6 +199,16 @@ describe("industry brief: what this means for this client", () => {
     assert.match(t, /- I3 \[demand\] Residential demand fell\./);
     assert.match(t, /- B1 \[benchmark\] Installed residential price: 2\.5 to 3\.2/);
     assert.match(FIT_SYSTEM, /rests_on/);
+  });
+
+  it("a range with its unit only at the end still checks both bounds (10 to 20%)", () => {
+    const pages = seenPages([...BLOCKS, ...fetched("f5b", "https://www.bls.gov/m", "Margins range from 10 to 20% for installers.")]);
+    const b = parseBriefReply(JSON.stringify({ ...REPLY, benchmarks: [{ metric: "Margin", low: 10, high: 20, unit: "%", publisher: "BLS", url: "https://www.bls.gov/m", quote: "Margins range from 10 to 20%" }] }), pages, C);
+    assert.equal(b.benchmarks.length, 1);
+    const out = parseFitReply(JSON.stringify({ points: [{ kind: "context", text: "The industry margin range is 10% to 20%.", rests_on: ["B1"] }] }), C, b);
+    assert.equal(out.points.length, 1);
+    assert.equal(withUnit(2.5, "$ per watt"), "$2.5 per watt");
+    assert.equal(withUnit(4, "weeks"), "4 weeks");
   });
 
   it("keeps a rule stated as an obligation; drops advice to the client", () => {

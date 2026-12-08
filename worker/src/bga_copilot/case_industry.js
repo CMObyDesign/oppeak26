@@ -240,6 +240,17 @@ export function fitRequest(c, brief) {
   return L.join("\n");
 }
 
+/** A bound written with its unit, so "10 to 20%" checks as 10% and 20%: "$2.5 per watt", "10%", "4 weeks". */
+export function withUnit(n, unit) {
+  const u = String(unit ?? "").trim();
+  if (u === "%" || /^percent/i.test(u)) return `${n}%`;
+  if (u.startsWith("$")) {
+    const rest = u.slice(1).trim();
+    return rest ? `$${n} ${rest}` : `$${n}`;
+  }
+  return u ? `${n} ${u}` : String(n);
+}
+
 /** The client part: each point rests on real brief items; its figures come from the brief or the verified numbers. */
 export function parseFitReply(text, c, brief) {
   const start = text.indexOf("{");
@@ -248,7 +259,7 @@ export function parseFitReply(text, c, brief) {
   let p;
   try { p = JSON.parse(text.slice(start, end + 1)); } catch { return null; }
   if (!p || typeof p !== "object") return null;
-  const ids = new Map([...brief.points.map((x) => [x.id, `${x.point} ${x.quote}`]), ...brief.benchmarks.map((b) => [b.id, `${b.metric} ${b.low} ${b.high} ${b.unit} ${b.quote}`]), ...brief.licensing.map((l) => [l.id, `${l.state} ${l.board} ${l.note}`])]);
+  const ids = new Map([...brief.points.map((x) => [x.id, `${x.point} ${x.quote}`]), ...brief.benchmarks.map((b) => [b.id, `${b.metric} ${withUnit(b.low, b.unit)} ${withUnit(b.high, b.unit)} ${b.quote}`]), ...brief.licensing.map((l) => [l.id, `${l.state} ${l.board} ${l.note}`])]);
   const numbersText = c.numbers.map((n) => `${n.value} ${n.period}`).join(" ");
   const points = [];
   for (const x of list(p.points, 10)) {
