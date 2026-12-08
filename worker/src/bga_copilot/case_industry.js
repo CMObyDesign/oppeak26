@@ -179,6 +179,13 @@ function licensingFor(rows, states) {
   return out.map((l, i) => ({ ...l, id: `L${i + 1}` }));
 }
 
+const plainName = (t) => String(t ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+/** Is a saved brief about the industry asked for? By NAICS code when both have one, else by name. */
+export function sameIndustry(brief, c) {
+  if (brief.naics && c.naics) return brief.naics === c.naics;
+  return Boolean(brief.industry) && plainName(brief.industry) === plainName(c.industry);
+}
+
 /** A brief the portal kept, re-checked before it is used again (it came back from storage, not from the tools). */
 export function cleanStoredBrief(b, states = null) {
   if (!b || typeof b !== "object") return null;
@@ -221,7 +228,7 @@ Reply with JSON only:
  "client_questions":["<a question only the client can answer>"]}`;
 
 export function fitRequest(c, brief) {
-  const L = [`THE CLIENT'S GOAL (confirmed): ${c.goal || "(not confirmed yet)"}`, "\nVERIFIED NUMBERS:"];
+  const L = [`THE CLIENT'S INDUSTRY (confirmed): ${c.industry}${c.naics ? ` (NAICS ${c.naics})` : ""}`, `THE CLIENT'S GOAL (confirmed): ${c.goal || "(not confirmed yet)"}`, "\nVERIFIED NUMBERS:"];
   if (!c.numbers.length) L.push("(none verified yet)");
   for (const n of c.numbers) L.push(`- ${n.name}: ${n.value}${n.period ? ` (${n.period})` : ""}`);
   if (c.states.length) L.push(`\nSTATES: ${c.states.join(", ")}`);
@@ -273,7 +280,9 @@ export async function handleReadIndustry(request, env, { checkPassword, fetchImp
   const model = env.CLAUDE_MODEL || "claude-sonnet-4-6";
   const usage = { input: 0, output: 0, cache_write: 0, cache_read: 0 };
   let searches = 0;
+  // A saved brief is reused only for the same industry; any other is ignored and the industry is researched.
   let brief = cleanStoredBrief(c.brief, c.states);
+  if (brief && !sameIndustry(brief, c)) brief = null;
   const researched = !brief;
   if (!brief) {
     const messages = [{ role: "user", content: industryRequest(c) }];

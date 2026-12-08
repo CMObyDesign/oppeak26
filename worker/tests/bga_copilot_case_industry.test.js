@@ -265,6 +265,20 @@ describe("industry brief: the handler", () => {
     } finally { s.restore(); }
   });
 
+  it("ignores a saved brief for another industry and researches instead", async () => {
+    const stored = JSON.parse(JSON.stringify(brief())); // solar, NAICS 238210
+    const s = stub([
+      { content: [...BLOCKS, { type: "text", text: JSON.stringify(REPLY) }], stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1, server_tool_use: { web_search_requests: 3 } } },
+      msg(JSON.stringify({ points: [], client_questions: [] })),
+    ]);
+    try {
+      const j = await (await handleReadIndustry(req({ ...BODY, industry: "Plumbing", naics: "238220", brief: stored }), env, { checkPassword })).json();
+      assert.equal(j.researched, true);
+      assert.equal(s.calls.filter((c) => c.url.includes("anthropic")).length, 2);
+      assert.match(s.calls.filter((c) => c.url.includes("anthropic"))[1].body.messages[0].content, /INDUSTRY \(confirmed\): Plumbing \(NAICS 238220\)/);
+    } finally { s.restore(); }
+  });
+
   it("refuses a brief no named source backs, a case that isn't a BGA, and a missing password", async () => {
     let s = stub([{ content: [{ type: "text", text: JSON.stringify({ points: [pt("demand", "x", FB, "Solar is booming!")] }) }], stop_reason: "end_turn", usage: {} }]);
     try {
