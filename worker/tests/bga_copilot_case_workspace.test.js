@@ -206,7 +206,8 @@ describe("case workspace: build-base", () => {
       const j = await res.json();
       assert.equal(res.status, 200);
       assert.equal(j.documents_read, 3);
-      assert.equal(j.facts.length, 4); // goal, challenge, owner, names (legal name and DBAs)
+      assert.equal(j.facts.length, 5); // goal, challenge, owner, names (legal name and DBAs), industry
+      assert.ok(j.facts.some((f) => f.key === "industry"));
     } finally { s.restore(); }
   });
 });
