@@ -103,6 +103,11 @@ describe("Part 1 wording: tax filing status", () => {
     assert.equal(a.opener, "Some 2024 returns may be unfiled. Start with the IRS balance.");
   });
 
+  it("keeps 'unfiled or unpaid' inside a request to verify", () => {
+    const a = guardPart1Wording({ nextStepBody: "Verify whether your tax returns are unfiled or unpaid before recommending a payment plan." }, behindAnswers);
+    assert.equal(a.nextStepBody, "Verify whether your tax returns are unfiled or unpaid before recommending a payment plan.");
+  });
+
   it("leaves filings that are not tax returns alone", () => {
     const a = guardPart1Wording({ context: "Your trademark application has not been filed. Resolve the trademark before expanding." }, behindAnswers);
     assert.equal(a.context, "Your trademark application has not been filed. Resolve the trademark before expanding.");

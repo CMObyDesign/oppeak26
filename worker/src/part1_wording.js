@@ -71,7 +71,7 @@ function isFilingClaim(s) {
 
 function fixFiling(text) {
   const parts = sentences(text).map((s) =>
-    TAX_CONTEXT.test(s)
+    TAX_CONTEXT.test(s) && !isQuestionOrDoubt(s) && !DENIAL.test(s)
       ? s.replace(PAIR, (m, a, b) => (a.toLowerCase() === b.toLowerCase() ? m : keepCase(m, "unpaid")))
       : s);
   if (!parts.some(isFilingClaim)) return parts.join("");
