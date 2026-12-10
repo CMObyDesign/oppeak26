@@ -42,12 +42,18 @@ function sentences(text) {
   return out.length ? out : [text];
 }
 
+// A question, a doubt or a request to check is not a claim, so it stays.
+const NOT_A_CLAIM = /\?\s*$|\b(verify|verified|confirm|check|find out|determine|whether|if|may|might|could|unclear|unknown|any)\b/i;
+
 function fixFiling(text) {
   let out = text.replace(PAIR, (m, a, b) => (a.toLowerCase() === b.toLowerCase() ? m : keepCase(m, "unpaid")));
   if (!UNFILED_CLAIM.test(out)) return out;
-  const kept = sentences(out).filter((s) => !UNFILED_CLAIM.test(s));
-  out = kept.join("").trim();
-  return out;
+  const isClaim = (s) => UNFILED_CLAIM.test(s) && !NOT_A_CLAIM.test(s);
+  const kept = sentences(out).filter((s) => !isClaim(s)).join("").trim();
+  if (kept) return kept;
+  // Every sentence was a claim (often a short title): say "unpaid" rather than leave it blank.
+  return out.replace(/\bnot (?:yet )?(?:been )?filed\b/gi, (m) => keepCase(m, "unpaid"))
+    .replace(/\bunfiled\b/gi, (m) => keepCase(m, "unpaid"));
 }
 
 // Words that make a verification a condition ("if your $870K is verified, ...").
@@ -72,7 +78,8 @@ function guardText(text, opts) {
   return out;
 }
 
-// Client-facing fields of a Solomon report. strategistBrief is internal and left alone.
+// Client-facing fields of a Solomon report (plus structured_findings below).
+// strategistBrief is internal and left alone.
 const TOP_FIELDS = ["headline", "opener", "context", "nextStepHeadline", "nextStepBody"];
 const LIST_FIELDS = { gaps: ["title", "impact"], opportunities: ["title", "desc", "impact"] };
 const OBJECT_FIELDS = {
@@ -91,6 +98,15 @@ export function guardPart1Wording(agent, answers) {
     for (const item of agent[k]) {
       if (!item || typeof item !== "object") continue;
       for (const f of keys) if (typeof item[f] === "string") item[f] = guardText(item[f], opts);
+    }
+  }
+  // Structured findings replace the prose gaps in the rendered report when present.
+  if (Array.isArray(agent.structured_findings)) {
+    for (const f of agent.structured_findings) {
+      if (!f || typeof f !== "object") continue;
+      for (const key of ["interpretation", "recommendation"]) {
+        if (typeof f[key] === "string") f[key] = guardText(f[key], opts);
+      }
     }
   }
   for (const [k, keys] of Object.entries(OBJECT_FIELDS)) {

@@ -73,6 +73,34 @@ describe("Part 1 wording: tax filing status", () => {
     assert.equal(a.theGap.unknown, "Whether returns were filed.");
   });
 
+  it("keeps questions and requests to verify filing status", () => {
+    const a = guardPart1Wording({
+      nextStepBody: "Verify whether any tax returns are unfiled before recommending a payment plan.",
+      context: "Are any 2024 returns unfiled? That changes the plan.",
+    }, behindAnswers);
+    assert.equal(a.nextStepBody, "Verify whether any tax returns are unfiled before recommending a payment plan.");
+    assert.equal(a.context, "Are any 2024 returns unfiled? That changes the plan.");
+  });
+
+  it("never leaves a field blank: a lone claim becomes 'unpaid'", () => {
+    const a = guardPart1Wording({ oneMove: { title: "Unfiled 2024 taxes come first" } }, behindAnswers);
+    assert.equal(a.oneMove.title, "Unpaid 2024 taxes come first");
+  });
+
+  it("guards the structured findings the report renders instead of gaps", () => {
+    const a = guardPart1Wording({
+      structured_findings: [{
+        evidence: ["owner said behind on taxes"],
+        interpretation: "Unfiled returns block every lender path.",
+        recommendation: "The $870K revenue is real, so start with the IRS.",
+      }],
+    }, behindAnswers);
+    const f = a.structured_findings[0];
+    assert.doesNotMatch(f.interpretation, /unfiled/i);
+    assert.equal(f.recommendation, "The $870K revenue is what you reported, so start with the IRS.");
+    assert.deepEqual(f.evidence, ["owner said behind on taxes"]);
+  });
+
   it("keeps 'unfiled' when the owner said the returns were not filed", () => {
     const answers = [{ question: "Debt / Tax / Legal Status", answer: "I haven't filed 2024 or 2025 yet." }];
     const a = guardPart1Wording(dryRunAgent(), answers);
