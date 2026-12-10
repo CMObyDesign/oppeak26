@@ -15,6 +15,10 @@ describe("payments to us are never a risk", () => {
       // Codex review: our help with someone else's fee or late payment stays.
       "CFO by Design will negotiate a payment plan for overdue IRS taxes.", "CFO by Design will help cut the bank's monthly fees.", "The bank charged late fees; CFO by Design flagged them.", "Rent payments are late, and GFA is sourcing working capital."]) assert.ok(!aboutOurFees(t), t);
     assert.equal(withoutOurFees("Cash is tight. A payment to CFO by Design bounced in May. Payroll is covered."), "Cash is tight. Payroll is covered.");
+    // Codex review: the legal name ends in "Inc." without ending the sentence.
+    assert.ok(aboutOurFees("The payment to Genesis Financial Associates, Inc. was returned NSF."));
+    assert.equal(withoutOurFees("Balance $4,210. The payment to Genesis Financial Associates, Inc. was returned NSF. Rent cleared."), "Balance $4,210. Rent cleared.");
+    assert.equal(withoutOurFees("Paid Acme Co. on time. A draft to GFA bounced."), "Paid Acme Co. on time.");
     assert.match(OUR_ENGAGEMENT_RULE, /bounced, came back, was declined or is late/);
   });
 

@@ -39,10 +39,20 @@ const FAILED = /\b(bounced|returned|came back|declined|reversed|failed|nsf|insuf
 // A bank line naming us right after the failure: "Returned item CFO BY DESIGN", "NSF on the GFA draft".
 const FAILED_OURS = new RegExp(String.raw`\b(?:returned|bounced|nsf|declined|reversed|late|unpaid|overdue)\b(?:[\s:#-]+[\w-]+){0,2}[\s:#-]+${OUR}`, "i");
 
+// Sentences, without breaking after a company or title abbreviation ("Genesis Financial Associates, Inc. was").
+const ABBR = /\b(?:inc|co|corp|ltd|llc|l\.l\.c|jr|sr|mr|mrs|ms|dr|st|no)\.$/i;
+function sentences(t) {
+  const out = [];
+  for (const part of String(t ?? "").split(/(?<=[.!?;])\s+/)) {
+    if (out.length && ABBR.test(out[out.length - 1])) out[out.length - 1] += ` ${part}`;
+    else out.push(part);
+  }
+  return out;
+}
+
 /** Text about our own fees, or about a payment to us that failed or is late. Judged a sentence at a time. */
 export function aboutOurFees(t) {
-  return String(t ?? "")
-    .split(/(?<=[.!?;])\s+/)
+  return sentences(t)
     .some((x) => FEE_OURS.test(x) || FAILED_OURS.test(x) || (PAY_OURS.test(x) && FAILED.test(x)));
 }
 
@@ -50,7 +60,7 @@ export function aboutOurFees(t) {
 export function withoutOurFees(t) {
   const s = String(t ?? "");
   if (!aboutOurFees(s)) return s;
-  return s.split(/(?<=[.!?;])\s+/).filter((x) => !aboutOurFees(x)).join(" ").trim();
+  return sentences(s).filter((x) => !aboutOurFees(x)).join(" ").trim();
 }
 
 /** A GFA / CFO by Design engagement paper: our own agreement or loan application, not an outside broker's. */
