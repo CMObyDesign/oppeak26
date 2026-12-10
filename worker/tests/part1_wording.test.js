@@ -108,6 +108,17 @@ describe("Part 1 wording: tax filing status", () => {
     assert.equal(a.nextStepBody, "Verify whether your tax returns are unfiled or unpaid before recommending a payment plan.");
   });
 
+  it("treats a passive admission as the owner saying returns were not filed", () => {
+    const admitted = [{ question: "Tax Compliance Status", answer: "My 2024 tax return has not been filed." }];
+    const a = guardPart1Wording({ context: "Your 2024 tax return has not been filed." }, admitted);
+    assert.equal(a.context, "Your 2024 tax return has not been filed.");
+  });
+
+  it("keeps the grammar when a lone claim becomes 'unpaid'", () => {
+    const a = guardPart1Wording({ oneMove: { title: "Your 2024 tax return has not been filed" } }, behindAnswers);
+    assert.equal(a.oneMove.title, "Your 2024 tax return is unpaid");
+  });
+
   it("leaves filings that are not tax returns alone", () => {
     const a = guardPart1Wording({ context: "Your trademark application has not been filed. Resolve the trademark before expanding." }, behindAnswers);
     assert.equal(a.context, "Your trademark application has not been filed. Resolve the trademark before expanding.");
@@ -152,6 +163,11 @@ describe("Part 1 wording: owner figures", () => {
     const a = guardPart1Wording(dryRunAgent(), behindAnswers);
     assert.match(a.gaps[1].impact, /The \$870K in 2026 construction and solar revenue is what you reported, but it cannot be verified/);
     assert.equal(a.opportunities[0].desc, "Your $526K printer is what you reported as paid off.");
+  });
+
+  it("keeps an explicit request to verify an owner figure", () => {
+    const a = guardPart1Wording({ nextStepBody: "Verify that your $870K revenue is confirmed, then assess lender eligibility." }, behindAnswers);
+    assert.equal(a.nextStepBody, "Verify that your $870K revenue is confirmed, then assess lender eligibility.");
   });
 
   it("leaves descriptions like 'is real estate' alone", () => {

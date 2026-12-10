@@ -10,7 +10,7 @@
 //
 // The prompt carries the same rules (TIER_GUIDE.paid_297); this guard is the backstop.
 
-const OWNER_SAYS_UNFILED = /\b(unfiled|not (?:yet )?filed|haven'?t (?:yet )?filed|have not (?:yet )?filed|didn'?t file|did not file|never filed|not filing|behind on (?:my |our )?(?:tax )?filings?)\b/i;
+const OWNER_SAYS_UNFILED = /\b(unfiled|not (?:yet )?(?:been )?filed|(?:hasn|haven|wasn|weren)'?t (?:yet )?(?:been )?filed|haven'?t (?:yet )?filed|have not (?:yet )?filed|didn'?t file|did not file|never filed|not filing|behind on (?:my |our )?(?:tax )?filings?)\b/i;
 
 const PAIR = /\b(unfiled|unpaid)\s*(?:\/|or|and\/or)\s*(unfiled|unpaid)\b/gi;
 const UNFILED_CLAIM = /\b(unfiled|not (?:yet )?(?:been )?filed)\b/i;
@@ -80,13 +80,18 @@ function fixFiling(text) {
   const kept = parts.filter((s) => !isFilingClaim(s)).join("").trim();
   if (kept) return kept;
   // Every sentence was a claim (often a short title): say "unpaid" rather than leave it blank.
-  return parts.map((s) => s.replace(/\bnot (?:yet )?(?:been )?filed\b/gi, (m) => keepCase(m, "unpaid"))
+  // Keep the grammar: "has not been filed" -> "is unpaid", "have not been filed" -> "are unpaid".
+  const AUX = { has: "is", have: "are", had: "was", is: "is", are: "are", was: "was", were: "were" };
+  return parts.map((s) => s
+    .replace(/\b(?:(has|have|had|is|are|was|were)\s+)?not (?:yet )?(?:been )?filed\b/gi, (m, aux) =>
+      keepCase(m, aux ? `${AUX[aux.toLowerCase()]} unpaid` : "unpaid"))
     .replace(/\bunfiled\b/gi, (m) => keepCase(m, "unpaid"))).join("");
 }
 
 // Words that make a verification a condition ("if your $870K is verified, ...").
 // A conditional is a requirement, not a claim, so it stays as written.
-const CONDITIONAL = /\b(if|once|until|unless|when|whether|after|before)\b/i;
+// A request to check ("verify that your $870K is confirmed") is also a requirement.
+const CONDITIONAL = /\b(if|once|until|unless|when|whether|after|before|verify|confirm|check|ensure|make sure)\b/i;
 
 function fixVerified(text) {
   return sentences(text)
