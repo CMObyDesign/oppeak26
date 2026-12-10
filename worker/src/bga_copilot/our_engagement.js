@@ -23,20 +23,34 @@ const PCT = /\d+(?:\.\d+)?\s?%/;
 // An engagement paper: an agreement or a loan application, not a statement we prepared for the client.
 const ENGAGEMENT = /\b(engagement|agreement|contract|loan application|application|broker|terms of service|fee schedule)\b/i;
 
-// Money the client pays us, gone wrong: bounced, returned or late (Liz, Dec 10: "Keep it out", even as a cash note).
-const PAID_US = /\b(returned|bounced|nsf|insufficient funds|chargebacks?|reversed|declined|late payments?|overdue|unpaid|past due)\b/i;
+// Money the client pays us: our fees, or a payment to us that bounced, came back or is late (Liz, Dec 10: "Keep
+// it out", even as a cash note). The fee or the failed payment has to be OURS: our name next to it, not just in
+// the same sentence ("CFO by Design will negotiate a payment plan for overdue IRS taxes" stays).
+const OUR = String.raw`(?:genesis financial(?: associates)?(?:,? inc\.?)?|gfa|cfo by design)`;
+// "CFO by Design fee", "GFA's upfront fees", "fees owed to CFO by Design", "invoice from GFA".
+const FEE_OURS = new RegExp(
+  String.raw`\b${OUR}(?:'s)?\s+(?:(?:admin|administrative|engagement|upfront|service|monthly|retainer|consulting)\s+)?(?:fees?|retainers?|invoices?)\b` +
+    String.raw`|\b(?:fees?|retainers?|invoices?)\s+(?:(?:paid|owed|due|payable|charged|billed)\s+)?(?:to|by|from)\s+(?:the\s+)?${OUR}`,
+  "i",
+);
+// A payment to us, and in the same sentence, that it failed or is late.
+const PAY_OURS = new RegExp(String.raw`\b(?:payments?|drafts?|checks?|ach|debits?|transfers?|wires?)\s+(?:(?:made|sent|paid)\s+)?to\s+(?:the\s+)?${OUR}`, "i");
+const FAILED = /\b(bounced|returned|came back|declined|reversed|failed|nsf|insufficient funds|late|overdue|unpaid|past due|charged back|chargebacks?)\b/i;
+// A bank line naming us right after the failure: "Returned item CFO BY DESIGN", "NSF on the GFA draft".
+const FAILED_OURS = new RegExp(String.raw`\b(?:returned|bounced|nsf|declined|reversed|late|unpaid|overdue)\b(?:[\s:#-]+[\w-]+){0,2}[\s:#-]+${OUR}`, "i");
 
-/** Text about our own fees or a payment to us: kept out of risks, warnings, findings and the story. */
+/** Text about our own fees, or about a payment to us that failed or is late. Judged a sentence at a time. */
 export function aboutOurFees(t) {
-  const s = String(t ?? "");
-  return OURS.test(s) && (FEES.test(s) || PAID_US.test(s));
+  return String(t ?? "")
+    .split(/(?<=[.!?;])\s+/)
+    .some((x) => FEE_OURS.test(x) || FAILED_OURS.test(x) || (PAY_OURS.test(x) && FAILED.test(x)));
 }
 
 /** `t` without the sentences about our fees or payments to us. */
 export function withoutOurFees(t) {
   const s = String(t ?? "");
   if (!aboutOurFees(s)) return s;
-  return s.split(/(?<=[.!?])\s+/).filter((x) => !aboutOurFees(x)).join(" ").trim();
+  return s.split(/(?<=[.!?;])\s+/).filter((x) => !aboutOurFees(x)).join(" ").trim();
 }
 
 /** A GFA / CFO by Design engagement paper: our own agreement or loan application, not an outside broker's. */

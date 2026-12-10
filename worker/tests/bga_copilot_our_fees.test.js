@@ -9,7 +9,11 @@ import { cleanRoadmapBody, parseRoadmapReply } from "../src/bga_copilot/case_roa
 describe("payments to us are never a risk", () => {
   it("knows what is about our fees, and what isn't", () => {
     for (const t of ["Returned CFO by Design fees", "Two payments to CFO by Design bounced in March.", "NSF on the GFA draft", "Late payment to Genesis Financial Associates", "CFO by Design fee of $3,500 is non-refundable"]) assert.ok(aboutOurFees(t), t);
-    for (const t of ["Two payments to the landlord bounced in March.", "Signed an engagement with CFO by Design to source capital.", "CFO by Design will set up an IRS payment plan.", "Returned items on the business account: 6 in 2025."]) assert.ok(!aboutOurFees(t), t);
+    // Codex review: wording the rule names, without the word "fees".
+    for (const t of ["Two payments to CFO by Design came back.", "The payment to CFO by Design is late.", "Returned item: CFO BY DESIGN $500", "GFA's upfront fees are due Friday.", "Fees owed to Genesis Financial Associates, Inc. were paid late."]) assert.ok(aboutOurFees(t), t);
+    for (const t of ["Two payments to the landlord bounced in March.", "Signed an engagement with CFO by Design to source capital.", "CFO by Design will set up an IRS payment plan.", "Returned items on the business account: 6 in 2025.",
+      // Codex review: our help with someone else's fee or late payment stays.
+      "CFO by Design will negotiate a payment plan for overdue IRS taxes.", "CFO by Design will help cut the bank's monthly fees.", "The bank charged late fees; CFO by Design flagged them.", "Rent payments are late, and GFA is sourcing working capital."]) assert.ok(!aboutOurFees(t), t);
     assert.equal(withoutOurFees("Cash is tight. A payment to CFO by Design bounced in May. Payroll is covered."), "Cash is tight. Payroll is covered.");
     assert.match(OUR_ENGAGEMENT_RULE, /bounced, came back, was declined or is late/);
   });
