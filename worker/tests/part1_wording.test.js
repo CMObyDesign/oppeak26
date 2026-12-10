@@ -82,6 +82,27 @@ describe("Part 1 wording: tax filing status", () => {
     assert.equal(a.context, "Are any 2024 returns unfiled? That changes the plan.");
   });
 
+  it("only an owner's own admission about tax returns turns the guard off", () => {
+    const claim = { context: "Your unfiled tax returns block financing. Contact a tax professional." };
+    const denial = [{ question: "Tax Compliance Status", answer: "There are no unfiled returns; all returns are filed, but we owe $310K." }];
+    const trademark = [{ question: "Legal", answer: "Our trademark application is not filed." }];
+    const admitted = [{ question: "Tax Compliance Status", answer: "I haven't filed 2024 or 2025 yet." }];
+    assert.equal(guardPart1Wording({ ...claim }, denial).context, "Contact a tax professional.");
+    assert.equal(guardPart1Wording({ ...claim }, trademark).context, "Contact a tax professional.");
+    assert.equal(guardPart1Wording({ ...claim }, admitted).context, claim.context);
+  });
+
+  it("a doubt word only counts when it qualifies the filing status", () => {
+    const a = guardPart1Wording({
+      context: "Your unfiled tax returns block any financing. Contact a tax professional.",
+      nextStepBody: "Your unfiled returns block financing, so check your options. Start with the IRS balance.",
+      opener: "Some 2024 returns may be unfiled. Start with the IRS balance.",
+    }, behindAnswers);
+    assert.equal(a.context, "Contact a tax professional.");
+    assert.equal(a.nextStepBody, "Start with the IRS balance.");
+    assert.equal(a.opener, "Some 2024 returns may be unfiled. Start with the IRS balance.");
+  });
+
   it("leaves filings that are not tax returns alone", () => {
     const a = guardPart1Wording({ context: "Your trademark application has not been filed. Resolve the trademark before expanding." }, behindAnswers);
     assert.equal(a.context, "Your trademark application has not been filed. Resolve the trademark before expanding.");

@@ -17,8 +17,17 @@ const UNFILED_CLAIM = /\b(unfiled|not (?:yet )?(?:been )?filed)\b/i;
 const FIGURE = /[$%]|\b\d/;
 const VERIFIED = /\b(is|are)\s+(?:(?:fully|actually|genuinely)\s+)?(real|verified|confirmed)\b/gi;
 
+// The owner admits unfiled tax returns only in a sentence that says so, is about taxes
+// (the sentence or its question), and is not a denial ("no unfiled returns").
 function ownerSaysUnfiled(answers) {
-  return (answers || []).some((a) => OWNER_SAYS_UNFILED.test(String((a && a.answer) || "")));
+  return (answers || []).some((a) => {
+    const question = String((a && a.question) || "");
+    return sentences(String((a && a.answer) || "")).some((s) =>
+      OWNER_SAYS_UNFILED.test(s)
+      && (TAX_CONTEXT.test(s) || TAX_CONTEXT.test(question))
+      && !DENIAL.test(s)
+      && !/\b(no|none|nothing|never|zero)\b[^.]*\b(not (?:yet )?filed|unfiled)\b/i.test(s));
+  });
 }
 
 function keepCase(sample, word) {
@@ -42,15 +51,22 @@ function sentences(text) {
   return out.length ? out : [text];
 }
 
-// A question, a doubt or a request to check is not a claim, so it stays.
-const NOT_A_CLAIM = /\?\s*$|\b(verify|verified|confirm|check|find out|determine|whether|if|may|might|could|unclear|unknown|any)\b/i;
+// A question, a doubt or a request to check is not a claim, so it stays. The doubt
+// must come before the filing words ("verify whether any returns are unfiled");
+// "your unfiled returns block any financing, so check your options" is still a claim.
+const DOUBT = /\b(verify|confirm|check|find out|determine|whether|if|may|might|could|unclear|unknown|possibly|any)\b/i;
+function isQuestionOrDoubt(s) {
+  if (/\?\s*$/.test(s)) return true;
+  const at = s.search(UNFILED_CLAIM);
+  return at > 0 && DOUBT.test(s.slice(0, at));
+}
 // Only tax filings are in scope ("your trademark application has not been filed" stays).
 const TAX_CONTEXT = /\b(tax|taxes|returns?|irs|1040|1065|1120s?|schedule c)\b/i;
 // "There are no unfiled returns" denies the claim; it is correct copy and stays.
 const DENIAL = /\b(no|none|nothing|without|zero|never)\s+(?:[\w-]+\s+){0,3}unfiled\b/i;
 
 function isFilingClaim(s) {
-  return TAX_CONTEXT.test(s) && UNFILED_CLAIM.test(s) && !NOT_A_CLAIM.test(s) && !DENIAL.test(s);
+  return TAX_CONTEXT.test(s) && UNFILED_CLAIM.test(s) && !isQuestionOrDoubt(s) && !DENIAL.test(s);
 }
 
 function fixFiling(text) {
