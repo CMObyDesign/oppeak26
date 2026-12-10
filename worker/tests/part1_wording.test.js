@@ -60,6 +60,13 @@ describe("Part 1 wording: tax filing status", () => {
     assert.match(a.gaps[0].impact, /licensed EA or tax attorney/);
   });
 
+  it("never splits a sentence on a decimal amount", () => {
+    const a = guardPart1Wording({ context: "You reported $1.2M in revenue, but unfiled returns block financing. Verify filing status." }, behindAnswers);
+    assert.equal(a.context, "Verify filing status.");
+    const b = guardPart1Wording({ context: "Revenue of $1.2M is real. Margins near 62.5% hold." }, behindAnswers);
+    assert.equal(b.context, "Revenue of $1.2M is what you reported. Margins near 62.5% hold.");
+  });
+
   it("leaves neutral filing questions alone", () => {
     const a = guardPart1Wording(dryRunAgent(), behindAnswers);
     assert.equal(a.oneMove.desc, "Find out exactly what's filed, what's not, and what a payment plan would cost per month.");
@@ -79,6 +86,11 @@ describe("Part 1 wording: owner figures", () => {
     const a = guardPart1Wording(dryRunAgent(), behindAnswers);
     assert.match(a.gaps[1].impact, /The \$870K in 2026 construction and solar revenue is what you reported, but it cannot be verified/);
     assert.equal(a.opportunities[0].desc, "Your $526K printer is what you reported as paid off.");
+  });
+
+  it("keeps a verification that is a condition, not a claim", () => {
+    const a = guardPart1Wording({ nextStepBody: "If your $870K revenue is verified, we can assess lender eligibility. Once the $310K balance is confirmed, we set the plan." }, behindAnswers);
+    assert.equal(a.nextStepBody, "If your $870K revenue is verified, we can assess lender eligibility. Once the $310K balance is confirmed, we set the plan.");
   });
 
   it("leaves 'That's real.' with no figure alone", () => {

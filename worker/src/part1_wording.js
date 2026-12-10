@@ -26,8 +26,20 @@ function keepCase(sample, word) {
 }
 
 // Split into sentences, keeping the end punctuation and following space with each.
+// A sentence ends at . ! or ? followed by whitespace or the end of the text, so a
+// decimal like "$1.2M" never splits a sentence.
 function sentences(text) {
-  return text.match(/[^.!?]+(?:[.!?]+["')\]]*\s*|$)/g) || [text];
+  const out = [];
+  const end = /[.!?]+["')\]]*(?:\s+|$)/g;
+  let last = 0;
+  let m;
+  while ((m = end.exec(text)) !== null) {
+    out.push(text.slice(last, m.index + m[0].length));
+    last = m.index + m[0].length;
+    if (last >= text.length) break;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out.length ? out : [text];
 }
 
 function fixFiling(text) {
@@ -38,9 +50,17 @@ function fixFiling(text) {
   return out;
 }
 
+// Words that make a verification a condition ("if your $870K is verified, ...").
+// A conditional is a requirement, not a claim, so it stays as written.
+const CONDITIONAL = /\b(if|once|until|unless|when|whether|after|before)\b/i;
+
 function fixVerified(text) {
   return sentences(text)
-    .map((s) => (FIGURE.test(s) ? s.replace(VERIFIED, (m, verb) => `${verb} what you reported`) : s))
+    .map((s) => {
+      if (!FIGURE.test(s)) return s;
+      return s.replace(VERIFIED, (m, verb, _word, offset) =>
+        CONDITIONAL.test(s.slice(0, offset)) ? m : `${verb} what you reported`);
+    })
     .join("");
 }
 
