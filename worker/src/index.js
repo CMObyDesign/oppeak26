@@ -201,7 +201,8 @@ const RUBRIC_VERSION     = "r3.6";  // ASSESSMENT_RUBRIC — Elizabeth-led rewri
 // client paste like `"They came out the same day…"` broke Solomon's
 // own JSON output (parse error at mid-doc position). p2.2 rewrote
 // TIER_GUIDE.paid_297 to the Business Growth Analysis prompt
-// (prioritized 90-day growth plan built on the Full Diagnostic).
+// (prioritized 90-day growth plan; since paid297-2.0 it uses the Full
+// Diagnostic only when the contact has one, as direct $297 buyers don't).
 // p2.1 narrowed the output JSON `path` enum to
 // {rehab, needs-attention, growth} and tightened the strategistBrief
 // spec; the FACTS + DERIVED METRICS block structure (from p2.0) is
@@ -2409,7 +2410,7 @@ rejected before storage):
 // (business_playbook, swot_strategist_brief, swot_path, swot_rehab_flag)
 // regardless of whether the contact already has a swot_full_report —
 // direct $297 buyers skip the Full Diagnostic and still get the full
-// contract. The paid_297_writeback_fields.test.js test pins this.
+// contract. tests/paid_297_runtime_spec.test.js pins this.
 export function buildReportWritebackFields({
   tier,
   agent,
