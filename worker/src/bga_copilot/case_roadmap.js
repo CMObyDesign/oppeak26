@@ -9,6 +9,7 @@
 // Read-only and returned to the portal, which stores and shows it. Never writes to HighLevel, never applies
 // a tag, never sends anything; the client preview is a preview, publishing stays with an advisor.
 
+import { clip } from "./clip.js";
 import { skillsFor } from "./skills.js";
 import { isBgaCase, NOT_A_BGA_CASE } from "./bga_case.js";
 import { fetchGhlContact, json } from "./case_handlers.js";
@@ -177,10 +178,10 @@ export function cleanRoadmapBody(body) {
     .map((n) => ({ name: str(n?.name, 60), value: str(n?.value, 120), period: str(n?.period, 80), source: str(n?.source, 200) }))
     .filter((n) => n.name && n.value && fileNames.has(n.source));
   const notes = list(body.notes, 50).map((n) => ({ text: str(n?.text, 4000), by: str(n?.by, 120) })).filter((n) => n.text);
-  const warnings = list(body.warnings, 6).map((w) => str(`${w?.title ?? ""}: ${w?.text ?? ""}`, 400));
+  const warnings = list(body.warnings, 6).map((w) => clip(`${w?.title ?? ""}: ${w?.text ?? ""}`, 400));
   // Up to 7 steps, as build-base writes them; the beat (goal, decision, trouble…) travels with each step.
   const beat = (s) => (/^(goal|decision|trouble|good_intention|lesson|win|today)$/.test(String(s?.beat ?? "")) ? ` [${String(s.beat).replace("_", " ")}${s.beat === "lesson" && typeof s?.learned === "boolean" ? (s.learned ? ", learned" : ", not learned yet") : ""}]` : "");
-  const story = { headline: str(body.story?.headline, 300), steps: list(body.story?.steps, 7).map((s) => `${str(s?.when, 40)}${beat(s)}: ${str(s?.what, 400)} (${str(s?.source, 200)})`) };
+  const story = { headline: clip(body.story?.headline, 300), steps: list(body.story?.steps, 7).map((s) => `${str(s?.when, 40)}${beat(s)}: ${clip(s?.what, 400)} (${str(s?.source, 200)})`) };
   return { contactId, goal, confirmed, numbers, unconfirmed, documents, notes, warnings, story };
 }
 
