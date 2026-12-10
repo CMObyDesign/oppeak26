@@ -1,0 +1,115 @@
+// Part 1 wording guard ($297 report the client receives automatically).
+//
+// Protects:
+//   1. The report never says taxes are "unfiled" unless the owner's answers say so.
+//      "unfiled or unpaid" / "Unfiled/unpaid" become "unpaid"; other unfiled claims are dropped.
+//   2. An owner's figure is never called real, verified or confirmed in client copy.
+//   3. The strategist brief (internal) is untouched.
+//   4. The guard runs on every $297 generation path, and the Part 1 guide carries the rules.
+// Examples come from a Dec 9, 2026 dry run of the $297 report.
+
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { guardPart1Wording } from "../src/part1_wording.js";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const indexSrc = readFileSync(resolve(here, "../src/index.js"), "utf8");
+
+const behindAnswers = [
+  { question: "Debt / Tax / Legal Status", answer: "I'm behind on federal taxes for 2024 and 2025 and want to set up a payment plan." },
+];
+
+function dryRunAgent() {
+  return {
+    headline: "You have a $310K IRS balance and 2-3 months of runway.",
+    opener: "That's real. What's also real: you're carrying $310K in unfiled or unpaid federal taxes for 2024 and 2025, your personal and business money run through the same account.",
+    gaps: [
+      {
+        title: "Unfiled/unpaid federal taxes for 2024 and 2025 block every lender path",
+        impact: "At $310K, this is the single gate. Unfiled returns also mean no installment agreement can be established, and without an IA the balance continues to accrue penalties and interest. This needs a licensed EA or tax attorney engaged before the BGA call.",
+        priority: "CRITICAL",
+      },
+      {
+        title: "Personal and business money in the same account makes the books unlendable",
+        impact: "No lender will underwrite a loan they cannot read. The $870K in 2026 construction and solar revenue is real, but it cannot be verified by a lender from commingled records.",
+        priority: "CRITICAL",
+      },
+    ],
+    opportunities: [{ title: "Printer-backed loan", desc: "Your $526K printer is confirmed as paid off.", impact: "Opens a financing path" }],
+    oneMove: { title: "Call a tax professional this week", desc: "Find out exactly what's filed, what's not, and what a payment plan would cost per month." },
+    theGap: { known: "You have $870K in 2026 revenue in progress.", unknown: "Whether returns were filed." },
+    strategistBrief: "INTERNAL. Filing status unconfirmed: could be unfiled or unpaid. 80% margin is real only if verified.",
+  };
+}
+
+describe("Part 1 wording: tax filing status", () => {
+  it("turns 'unfiled or unpaid' and 'Unfiled/unpaid' into 'unpaid'", () => {
+    const a = guardPart1Wording(dryRunAgent(), behindAnswers);
+    assert.match(a.opener, /carrying \$310K in unpaid federal taxes/);
+    assert.equal(a.gaps[0].title, "Unpaid federal taxes for 2024 and 2025 block every lender path");
+  });
+
+  it("drops any other sentence that claims returns are unfiled, and keeps the rest", () => {
+    const a = guardPart1Wording(dryRunAgent(), behindAnswers);
+    assert.doesNotMatch(a.gaps[0].impact, /unfiled/i);
+    assert.match(a.gaps[0].impact, /^At \$310K, this is the single gate\./);
+    assert.match(a.gaps[0].impact, /licensed EA or tax attorney/);
+  });
+
+  it("leaves neutral filing questions alone", () => {
+    const a = guardPart1Wording(dryRunAgent(), behindAnswers);
+    assert.equal(a.oneMove.desc, "Find out exactly what's filed, what's not, and what a payment plan would cost per month.");
+    assert.equal(a.theGap.unknown, "Whether returns were filed.");
+  });
+
+  it("keeps 'unfiled' when the owner said the returns were not filed", () => {
+    const answers = [{ question: "Debt / Tax / Legal Status", answer: "I haven't filed 2024 or 2025 yet." }];
+    const a = guardPart1Wording(dryRunAgent(), answers);
+    assert.match(a.opener, /unfiled or unpaid/);
+    assert.match(a.gaps[0].impact, /Unfiled returns also mean/);
+  });
+});
+
+describe("Part 1 wording: owner figures", () => {
+  it("never calls an owner's figure real, verified or confirmed", () => {
+    const a = guardPart1Wording(dryRunAgent(), behindAnswers);
+    assert.match(a.gaps[1].impact, /The \$870K in 2026 construction and solar revenue is what you reported, but it cannot be verified/);
+    assert.equal(a.opportunities[0].desc, "Your $526K printer is what you reported as paid off.");
+  });
+
+  it("leaves 'That's real.' with no figure alone", () => {
+    const a = guardPart1Wording(dryRunAgent(), behindAnswers);
+    assert.match(a.opener, /^That's real\. /);
+  });
+});
+
+describe("Part 1 wording: scope and wiring", () => {
+  it("never touches the internal strategist brief", () => {
+    const a = guardPart1Wording(dryRunAgent(), behindAnswers);
+    assert.equal(a.strategistBrief, dryRunAgent().strategistBrief);
+  });
+
+  it("tolerates missing fields", () => {
+    assert.deepEqual(guardPart1Wording({}, []), {});
+    assert.equal(guardPart1Wording(null, []), null);
+  });
+
+  it("runs on every $297 generation path", () => {
+    const calls = indexSrc.match(/if \(tier === "paid_297"\) guardPart1Wording\(agent, answers\);/g) || [];
+    const generations = indexSrc.match(/const reportHtml = buildReportHtml\(agent\);|const reportBody = buildReportHtml\(agent\);/g) || [];
+    assert.equal(calls.length, 4);
+    assert.equal(generations.length, 4);
+  });
+
+  it("puts the same rules in the Part 1 guide", () => {
+    const start = indexSrc.indexOf("$297 BUSINESS GROWTH ANALYSIS — PART 1");
+    const guide = indexSrc.slice(start, start + 6000);
+    assert.match(guide, /CLIENT WORDING \(Part 1 is delivered automatically, with no review\)/);
+    assert.match(guide, /never say returns are unfiled or not filed unless/);
+    assert.match(guide, /Never call it real, verified or confirmed/);
+  });
+});

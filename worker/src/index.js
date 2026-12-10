@@ -110,6 +110,7 @@ import { handleStaffAsk } from "./staff_ask.js";
 import { bgaStatusUpdate } from "./bga_status.js";
 import { PAID_47_SKILLS_SECTION } from "./paid47_skills.js";
 import { PAID_297_SKILLS_SECTION } from "./paid297_skills.js";
+import { guardPart1Wording } from "./part1_wording.js";
 
 // Versioning for canonical records (Phase 1 architecture — see
 // docs/SOLOMON_ARCHITECTURE.md and docs/CLOUDFLARE_DATA_MODEL.md). Each
@@ -2022,6 +2023,16 @@ Use:
 The owner should feel: "They understand what I am trying to do,
 they see the financial questions underneath it, and they know what
 needs to be verified before they tell me what to do."
+
+CLIENT WORDING (Part 1 is delivered automatically, with no review)
+
+- Tax filing status: never say returns are unfiled or not filed unless
+  the owner's answers say so. "Behind on taxes" means taxes are owed;
+  write "owed" or "unpaid", never "unfiled or unpaid". If filing status
+  matters, list it as something to verify.
+- Owner figures: a number the owner gave is what they reported, not a
+  checked fact. Never call it real, verified or confirmed. Write "you
+  told us", "you reported" or "by your estimate".
 
 PART 1 SHOULD INCLUDE
 
@@ -5909,6 +5920,7 @@ async function handleConsoleRun(request, env, ctx, requestUrl) {
   if (tier === "free") {
     agent.opportunityFlags = (agent.opportunityFlags || []).filter(f => f !== "DIGITAL_PRESENCE_OPP");
   }
+  if (tier === "paid_297") guardPart1Wording(agent, answers);
 
   // Phase 2C: sanitize any structured_findings even on the console path.
   // Console runs have no normalization context (no field-id stream), so
@@ -7161,6 +7173,7 @@ async function handleGHLSurveyWebhook(request, env, ctx, requestUrl) {
       if (tier === "free") {
         agent.opportunityFlags = (agent.opportunityFlags || []).filter(f => f !== "DIGITAL_PRESENCE_OPP");
       }
+      if (tier === "paid_297") guardPart1Wording(agent, answers);
       sanitizeStructuredFindings(agent, {
         normalized: factsBundle?.facts || flatNormalized(normalizedAnswers || []),
         derivedMetrics: derivedMetrics || [],
@@ -7401,6 +7414,7 @@ async function handleSolomonQueueMessage(message, env) {
     if (tier === "free") {
       agent.opportunityFlags = (agent.opportunityFlags || []).filter(f => f !== "DIGITAL_PRESENCE_OPP");
     }
+    if (tier === "paid_297") guardPart1Wording(agent, answers);
 
     // paid47-v2 response quality gate: on a $47 run, the richer
     // contract (financialSnapshot, connections[], gaps with
@@ -9211,6 +9225,7 @@ async function routeFetch(request, env, ctx) {
         );
       }
     }
+    if (tier === "paid_297") guardPart1Wording(agent, answers);
 
     // Phase 2C: sanitize structured_findings on the public assessment
     // path too. This endpoint receives answers in the body with no GHL
