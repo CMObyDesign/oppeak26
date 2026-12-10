@@ -15,7 +15,7 @@ import { isBgaCase, NOT_A_BGA_CASE } from "./bga_case.js";
 import { fetchGhlContact, json } from "./case_handlers.js";
 import { callClaudeStreamed } from "./claude_stream.js";
 import { getServicesCatalog } from "./services_catalog.js";
-import { OUR_ENGAGEMENT_RULE } from "./our_engagement.js";
+import { aboutOurFees, OUR_ENGAGEMENT_RULE } from "./our_engagement.js";
 import { STORIES, storiesBlock, parseSeenBefore } from "./story_match.js";
 
 export const FINDING_KINDS = ["weak_spot", "threat", "opportunity", "strength"];
@@ -299,6 +299,8 @@ export function parseRoadmapReply(text, c, catalog) {
 
   const findings = [];
   for (const f of Array.isArray(p.findings) ? p.findings : []) {
+    // Our fees, or a payment to us that bounced or is late, are never a finding (OUR_ENGAGEMENT_RULE).
+    if (aboutOurFees(`${str(f?.text, 500)} ${str(f?.evidence, 300)}`)) continue;
     const source = okSource(f?.source);
     // A quote attributed to a document must match what we read from it; otherwise the finding is kept
     // only as unconfirmed, without the quote.

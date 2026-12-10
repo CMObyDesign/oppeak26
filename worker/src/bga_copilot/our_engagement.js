@@ -10,7 +10,9 @@ export const OUR_ENGAGEMENT_RULE = `- You are part of the CFO by Design team. Ge
   to phase different types of funding. Write about it only to support the advisor: that our engagement is in place,
   when it was signed, the funding requested and what it is for. Never list, question or warn about its fees, terms or
   guarantees, and never call them a cost, risk or concern for the business. Figures the owner wrote on it (revenue,
-  income, credit score) are still the owner's claims: compare them with the documents as usual.`;
+  income, credit score) are still the owner's claims: compare them with the documents as usual.
+- What the client pays us is never a risk, warning, finding or story beat: not our fees, and not a payment to GFA or
+  CFO by Design that bounced, came back, was declined or is late. Leave it out entirely.`;
 
 const OURS = /\b(genesis financial|gfa\b|cfo by design)/i;
 // Charges only: "commission income" or "sells packaging" is the owner's business and stays.
@@ -20,6 +22,22 @@ const PCT = /\d+(?:\.\d+)?\s?%/;
 
 // An engagement paper: an agreement or a loan application, not a statement we prepared for the client.
 const ENGAGEMENT = /\b(engagement|agreement|contract|loan application|application|broker|terms of service|fee schedule)\b/i;
+
+// Money the client pays us, gone wrong: bounced, returned or late (Liz, Dec 10: "Keep it out", even as a cash note).
+const PAID_US = /\b(returned|bounced|nsf|insufficient funds|chargebacks?|reversed|declined|late payments?|overdue|unpaid|past due)\b/i;
+
+/** Text about our own fees or a payment to us: kept out of risks, warnings, findings and the story. */
+export function aboutOurFees(t) {
+  const s = String(t ?? "");
+  return OURS.test(s) && (FEES.test(s) || PAID_US.test(s));
+}
+
+/** `t` without the sentences about our fees or payments to us. */
+export function withoutOurFees(t) {
+  const s = String(t ?? "");
+  if (!aboutOurFees(s)) return s;
+  return s.split(/(?<=[.!?])\s+/).filter((x) => !aboutOurFees(x)).join(" ").trim();
+}
 
 /** A GFA / CFO by Design engagement paper: our own agreement or loan application, not an outside broker's. */
 export function isOurEngagement(r) {

@@ -20,7 +20,7 @@
 import { clip } from "./clip.js";
 import { skillsFor } from "./skills.js";
 import { isBgaCase, NOT_A_BGA_CASE } from "./bga_case.js";
-import { isOurEngagement, OUR_ENGAGEMENT_RULE, supportOnly } from "./our_engagement.js";
+import { aboutOurFees, isOurEngagement, OUR_ENGAGEMENT_RULE, supportOnly, withoutOurFees } from "./our_engagement.js";
 import { fetchGhlContact, json } from "./case_handlers.js";
 import { callClaudeStreamed } from "./claude_stream.js";
 import { cleanDocuments, documentBlocks } from "./draft_intake.js";
@@ -170,6 +170,9 @@ export function parseReadDocReply(text) {
   // The label too: a model can write the license number into it.
   if (reading.doc_kind === "id") Object.assign(reading, { doc_label: "Identity document", summary: "An identity document.", key_facts: [], candidates: [], legal: null, entity: "", period_covered: "", prepared_by: "" });
   if (isOurEngagement(reading)) supportOnly(reading);
+  // On any document (a bank statement too): nothing about our fees or a payment to us that bounced or is late.
+  reading.summary = withoutOurFees(reading.summary);
+  reading.key_facts = reading.key_facts.filter((f) => !aboutOurFees(`${f.fact} ${f.quote}`));
   // Identity numbers never leave Solomon, whatever the model wrote.
   return redactDeep(reading);
 }
@@ -389,7 +392,7 @@ export function parseBuildBaseReply(text, clean) {
       const beat = BEATS.has(String(s?.beat ?? "")) ? String(s.beat) : "";
       return { when: str(s?.when, 40), what: clip(s?.what, 400), source: okSource(s?.source), beat, learned: beat === "lesson" && typeof s?.learned === "boolean" ? s.learned : null };
     })
-    .filter((s) => s.when && s.what)
+    .filter((s) => s.when && s.what && !aboutOurFees(s.what))
     .slice(0, 7);
   const facts = [];
   const keys = new Set();
@@ -416,9 +419,9 @@ export function parseBuildBaseReply(text, clean) {
     if (CANONICAL_METRIC_IDS.includes(k) && str(v, 300)) number_flags[k] = str(v, 300);
   }
   return redactDeep({
-    story: { headline: clip(p.story?.headline, 300), steps },
+    story: { headline: clip(withoutOurFees(p.story?.headline), 300), steps },
     facts: [...fixed, ...rest].slice(0, MAX_FACTS),
-    warnings: (Array.isArray(p.warnings) ? p.warnings : []).map((w) => ({ title: str(w?.title, 60), text: clip(w?.text, 400) })).filter((w) => w.title && w.text).slice(0, 6),
+    warnings: (Array.isArray(p.warnings) ? p.warnings : []).map((w) => ({ title: str(w?.title, 60), text: clip(w?.text, 400) })).filter((w) => w.title && w.text && !aboutOurFees(`${w.title} ${w.text}`)).slice(0, 6),
     number_flags,
     duplicates: (Array.isArray(p.duplicates) ? p.duplicates : [])
       .filter((d) => Array.isArray(d) && d.length === 2 && files.has(String(d[0])) && files.has(String(d[1])) && d[0] !== d[1])
