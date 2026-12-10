@@ -91,7 +91,8 @@ function fixFiling(text) {
 // Words that make a verification a condition ("if your $870K is verified, ...").
 // A conditional is a requirement, not a claim, so it stays as written.
 // A request to check ("verify that your $870K is confirmed") is also a requirement.
-const CONDITIONAL = /\b(if|once|until|unless|when|whether|after|before|verify|confirm|check|ensure|make sure)\b/i;
+// A denial ("there is no evidence that your $870K is verified") is a warning and stays too.
+const CONDITIONAL = /\b(if|once|until|unless|when|whether|after|before|verify|confirm|check|ensure|make sure|no|not|never|nothing|without|unclear|unknown|doubt)\b|n't\b/i;
 
 function fixVerified(text) {
   return sentences(text)

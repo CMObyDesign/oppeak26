@@ -170,6 +170,11 @@ describe("Part 1 wording: owner figures", () => {
     assert.equal(a.nextStepBody, "Verify that your $870K revenue is confirmed, then assess lender eligibility.");
   });
 
+  it("keeps a denial that an owner figure is verified", () => {
+    const a = guardPart1Wording({ context: "There is no evidence that your $870K revenue is verified. Nobody can say the $526K value isn't confirmed either." }, behindAnswers);
+    assert.equal(a.context, "There is no evidence that your $870K revenue is verified. Nobody can say the $526K value isn't confirmed either.");
+  });
+
   it("leaves descriptions like 'is real estate' alone", () => {
     const a = guardPart1Wording({ context: "Your $526K asset is real estate, which could support secured financing." }, behindAnswers);
     assert.equal(a.context, "Your $526K asset is real estate, which could support secured financing.");
