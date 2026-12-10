@@ -15,7 +15,9 @@ const OWNER_SAYS_UNFILED = /\b(unfiled|not (?:yet )?filed|haven'?t (?:yet )?file
 const PAIR = /\b(unfiled|unpaid)\s*(?:\/|or|and\/or)\s*(unfiled|unpaid)\b/gi;
 const UNFILED_CLAIM = /\b(unfiled|not (?:yet )?(?:been )?filed)\b/i;
 const FIGURE = /[$%]|\b\d/;
-const VERIFIED = /\b(is|are)\s+(?:(?:fully|actually|genuinely)\s+)?(real|verified|confirmed)\b/gi;
+// "is real" / "is verified" / "is confirmed" used as a verdict: the word ends the clause
+// (punctuation, end, or a joining word). "is real estate" is a description and stays.
+const VERIFIED = /\b(is|are)\s+(?:(?:fully|actually|genuinely)\s+)?(real|verified|confirmed)\b(?=\s*(?:[,.;:!?)\u2014-]|$)|\s+(?:and|but|so|because|as|yet|though|although)\b)/gi;
 
 // The owner admits unfiled tax returns only in a sentence that says so, is about taxes
 // (the sentence or its question), and is not a denial ("no unfiled returns").

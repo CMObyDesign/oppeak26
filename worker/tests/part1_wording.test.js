@@ -154,6 +154,11 @@ describe("Part 1 wording: owner figures", () => {
     assert.equal(a.opportunities[0].desc, "Your $526K printer is what you reported as paid off.");
   });
 
+  it("leaves descriptions like 'is real estate' alone", () => {
+    const a = guardPart1Wording({ context: "Your $526K asset is real estate, which could support secured financing." }, behindAnswers);
+    assert.equal(a.context, "Your $526K asset is real estate, which could support secured financing.");
+  });
+
   it("keeps a verification that is a condition, not a claim", () => {
     const a = guardPart1Wording({ nextStepBody: "If your $870K revenue is verified, we can assess lender eligibility. Once the $310K balance is confirmed, we set the plan." }, behindAnswers);
     assert.equal(a.nextStepBody, "If your $870K revenue is verified, we can assess lender eligibility. Once the $310K balance is confirmed, we set the plan.");
