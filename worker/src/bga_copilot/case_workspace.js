@@ -17,6 +17,7 @@
 // step or warning keeps its source only if that source is a document that was actually read or a team
 // note. Anything else loses its source and, for answers, its suggestion.
 
+import { clip } from "./clip.js";
 import { skillsFor } from "./skills.js";
 import { isBgaCase, NOT_A_BGA_CASE } from "./bga_case.js";
 import { isOurEngagement, OUR_ENGAGEMENT_RULE, supportOnly } from "./our_engagement.js";
@@ -272,10 +273,10 @@ found, and the facts staff already confirmed. Your job is to make sense of the w
 happened, in what order, and what doesn't add up.
 
 Reply with JSON only:
-{"story":{"headline":"<one sentence, told as the arc: what they set out to do, what happened, where it leaves them>",
-          "steps":[{"when":"<year, or month and year>","beat":"<goal|decision|trouble|good_intention|lesson|win|today>","learned":<true|false|null, lessons only>,"what":"<one sentence>","source":"<exact file name, 'Intake answers', or 'Team note'>"}]},
+{"story":{"headline":"<one sentence under 220 characters, told as the arc: what they set out to do, what happened, where it leaves them>",
+          "steps":[{"when":"<year, or month and year>","beat":"<goal|decision|trouble|good_intention|lesson|win|today>","learned":<true|false|null, lessons only>,"what":"<one sentence, under 300 characters>","source":"<exact file name, 'Intake answers', or 'Team note'>"}]},
  "facts":[{"key":"<goal|challenge|owner|short_snake_case>","question":"<the question>","suggested":"<answer, or empty>","source":"<exact file name, 'Intake answers', 'Team note', or empty>"}],
- "warnings":[{"title":"<2-4 words>","text":"<one sentence: what disagrees and where>"}],
+ "warnings":[{"title":"<2-4 words>","text":"<one sentence under 300 characters: what disagrees and where>"}],
  "number_flags":{"<metric_id>":"<one plain sentence when the figures for this metric conflict or look wrong; omit otherwise>"},
  "duplicates":[["<file name>","<file name>"]]}
 
@@ -386,7 +387,7 @@ export function parseBuildBaseReply(text, clean) {
   const steps = (Array.isArray(p.story?.steps) ? p.story.steps : [])
     .map((s) => {
       const beat = BEATS.has(String(s?.beat ?? "")) ? String(s.beat) : "";
-      return { when: str(s?.when, 40), what: str(s?.what, 400), source: okSource(s?.source), beat, learned: beat === "lesson" && typeof s?.learned === "boolean" ? s.learned : null };
+      return { when: str(s?.when, 40), what: clip(s?.what, 400), source: okSource(s?.source), beat, learned: beat === "lesson" && typeof s?.learned === "boolean" ? s.learned : null };
     })
     .filter((s) => s.when && s.what)
     .slice(0, 7);
@@ -415,9 +416,9 @@ export function parseBuildBaseReply(text, clean) {
     if (CANONICAL_METRIC_IDS.includes(k) && str(v, 300)) number_flags[k] = str(v, 300);
   }
   return redactDeep({
-    story: { headline: str(p.story?.headline, 300), steps },
+    story: { headline: clip(p.story?.headline, 300), steps },
     facts: [...fixed, ...rest].slice(0, MAX_FACTS),
-    warnings: (Array.isArray(p.warnings) ? p.warnings : []).map((w) => ({ title: str(w?.title, 60), text: str(w?.text, 400) })).filter((w) => w.title && w.text).slice(0, 6),
+    warnings: (Array.isArray(p.warnings) ? p.warnings : []).map((w) => ({ title: str(w?.title, 60), text: clip(w?.text, 400) })).filter((w) => w.title && w.text).slice(0, 6),
     number_flags,
     duplicates: (Array.isArray(p.duplicates) ? p.duplicates : [])
       .filter((d) => Array.isArray(d) && d.length === 2 && files.has(String(d[0])) && files.has(String(d[1])) && d[0] !== d[1])
