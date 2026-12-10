@@ -44,16 +44,26 @@ function sentences(text) {
 
 // A question, a doubt or a request to check is not a claim, so it stays.
 const NOT_A_CLAIM = /\?\s*$|\b(verify|verified|confirm|check|find out|determine|whether|if|may|might|could|unclear|unknown|any)\b/i;
+// Only tax filings are in scope ("your trademark application has not been filed" stays).
+const TAX_CONTEXT = /\b(tax|taxes|returns?|irs|1040|1065|1120s?|schedule c)\b/i;
+// "There are no unfiled returns" denies the claim; it is correct copy and stays.
+const DENIAL = /\b(no|none|nothing|without|zero|never)\s+(?:[\w-]+\s+){0,3}unfiled\b/i;
+
+function isFilingClaim(s) {
+  return TAX_CONTEXT.test(s) && UNFILED_CLAIM.test(s) && !NOT_A_CLAIM.test(s) && !DENIAL.test(s);
+}
 
 function fixFiling(text) {
-  let out = text.replace(PAIR, (m, a, b) => (a.toLowerCase() === b.toLowerCase() ? m : keepCase(m, "unpaid")));
-  if (!UNFILED_CLAIM.test(out)) return out;
-  const isClaim = (s) => UNFILED_CLAIM.test(s) && !NOT_A_CLAIM.test(s);
-  const kept = sentences(out).filter((s) => !isClaim(s)).join("").trim();
+  const parts = sentences(text).map((s) =>
+    TAX_CONTEXT.test(s)
+      ? s.replace(PAIR, (m, a, b) => (a.toLowerCase() === b.toLowerCase() ? m : keepCase(m, "unpaid")))
+      : s);
+  if (!parts.some(isFilingClaim)) return parts.join("");
+  const kept = parts.filter((s) => !isFilingClaim(s)).join("").trim();
   if (kept) return kept;
   // Every sentence was a claim (often a short title): say "unpaid" rather than leave it blank.
-  return out.replace(/\bnot (?:yet )?(?:been )?filed\b/gi, (m) => keepCase(m, "unpaid"))
-    .replace(/\bunfiled\b/gi, (m) => keepCase(m, "unpaid"));
+  return parts.map((s) => s.replace(/\bnot (?:yet )?(?:been )?filed\b/gi, (m) => keepCase(m, "unpaid"))
+    .replace(/\bunfiled\b/gi, (m) => keepCase(m, "unpaid"))).join("");
 }
 
 // Words that make a verification a condition ("if your $870K is verified, ...").

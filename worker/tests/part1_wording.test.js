@@ -82,6 +82,18 @@ describe("Part 1 wording: tax filing status", () => {
     assert.equal(a.context, "Are any 2024 returns unfiled? That changes the plan.");
   });
 
+  it("leaves filings that are not tax returns alone", () => {
+    const a = guardPart1Wording({ context: "Your trademark application has not been filed. Resolve the trademark before expanding." }, behindAnswers);
+    assert.equal(a.context, "Your trademark application has not been filed. Resolve the trademark before expanding.");
+  });
+
+  it("keeps a denial that returns are unfiled", () => {
+    const filedAnswers = [{ question: "Tax Compliance Status", answer: "All returns are filed; I still owe the 2025 balance." }];
+    const a = guardPart1Wording({ context: "There are no unfiled returns.", opener: "There are no unfiled returns. The 2025 balance is still owed." }, filedAnswers);
+    assert.equal(a.context, "There are no unfiled returns.");
+    assert.equal(a.opener, "There are no unfiled returns. The 2025 balance is still owed.");
+  });
+
   it("never leaves a field blank: a lone claim becomes 'unpaid'", () => {
     const a = guardPart1Wording({ oneMove: { title: "Unfiled 2024 taxes come first" } }, behindAnswers);
     assert.equal(a.oneMove.title, "Unpaid 2024 taxes come first");
