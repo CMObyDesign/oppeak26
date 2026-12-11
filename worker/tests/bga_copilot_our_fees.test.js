@@ -53,6 +53,8 @@ describe("payments to us are never a risk", () => {
       findings: [
         { kind: "threat", vital_sign: "Money", text: "Returned CFO by Design fees", evidence: "Bank statements", source: "Team note" },
         { kind: "weak_spot", vital_sign: "Money", text: "Rent was late twice", evidence: "Team note", source: "Team note" },
+        // Codex review: named only in the quote.
+        { kind: "threat", vital_sign: "Money", text: "Returned payments", evidence: "Team noted failed drafts.", source: "Team note", quote: "Two payments to CFO by Design bounced." },
       ],
       path: [], actions: [], client_view: { title: "T", intro: "I", steps: ["s"], closing: "c" },
     }), c, []);
