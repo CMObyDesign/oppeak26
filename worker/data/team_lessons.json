@@ -1,0 +1,4 @@
+{
+  "_about": "Team lessons for Solomon's roadmap (advisor side only). Each one is a gap an advisor filled by hand on a past plan (the portal tags those actions \"Added by hand · gap for Solomon\"), written up so the next plan doesn't miss it and lands with the right person on the team. Write the pattern, never the client: no client names, no business names, no prices. owner is one of Advisor, Accounting, Client, Advisor and client. vital_sign is one of Money, Customers, Operations, People. Drafts (approved: false) are used and labelled as drafts; set approved to true once Miguel signs off.",
+  "lessons": []
+}
