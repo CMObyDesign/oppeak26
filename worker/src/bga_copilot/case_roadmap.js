@@ -17,10 +17,10 @@ import { callClaudeStreamed } from "./claude_stream.js";
 import { getServicesCatalog } from "./services_catalog.js";
 import { aboutOurFees, OUR_ENGAGEMENT_RULE } from "./our_engagement.js";
 import { STORIES, storiesBlock, parseSeenBefore } from "./story_match.js";
+import { LESSONS, lessonsBlock, applyLessonIds } from "./team_lessons.js";
+import { FINDING_KINDS, VITAL_SIGNS, OWNERS } from "./roadmap_enums.js";
 
-export const FINDING_KINDS = ["weak_spot", "threat", "opportunity", "strength"];
-export const VITAL_SIGNS = ["Money", "Customers", "Operations", "People"];
-export const OWNERS = ["Advisor", "Accounting", "Client", "Advisor and client"];
+export { FINDING_KINDS, VITAL_SIGNS, OWNERS };
 // Paying clients get what it takes to reach their goals (Liz, Dec 4): room for a full plan.
 const MAX_ACTIONS = 25;
 const MAX_FINDINGS = 25;
@@ -90,8 +90,8 @@ An advisor reads it in two minutes, then acts on it. It is NOT sent to the clien
 
 You get: CONFIRMED facts (a person confirmed them), VERIFIED numbers (a person picked them, with their source
 document), UNCONFIRMED items (suggestions nobody has confirmed yet), the story of how the business got here,
-a reading of every document, the team's notes, warnings, the CFO by Design service catalog, and OUR STORIES
-(CFO by Design's past clients).
+a reading of every document, the team's notes, warnings, the CFO by Design service catalog, OUR STORIES
+(CFO by Design's past clients) and TEAM LESSONS (steps advisors had to add by hand on past plans).
 
 Reply with JSON only:
 {"findings":[{"kind":"weak_spot|threat|opportunity|strength","vital_sign":"Money|Customers|Operations|People",
@@ -103,7 +103,8 @@ Reply with JSON only:
  "actions":[{"id":"A1","what":"<one concrete action>","vital_sign":"Money|Customers|Operations|People",
    "from_finding":"<the finding it answers, short>","owner":"Advisor|Accounting|Client|Advisor and client",
    "due":"Week <1-13>","number":"<the number this action moves>","start":"<where it is now>","target":"<where it should be by the due week>",
-   "service_id":"<a catalog service_id when one fits, else empty>","while_waiting":<true when the client can start it now, without waiting on a lender, CPA or document>}],
+   "service_id":"<a catalog service_id when one fits, else empty>","while_waiting":<true when the client can start it now, without waiting on a lender, CPA or document>,
+   "lesson_id":"<the TEAM LESSONS id this action applies, else empty>"}],
  "client_view":{"title":"<plain title for the owner>","intro":"<2 sentences>","steps":["<plain step>"],"closing":"<1 sentence>"},
  "seen_before":[{"story_id":"<an id from OUR STORIES>","why":"<what in this case fits the story's Spot this line, in one line>",
    "source":"<the source that shows it in THIS case, same rules as a finding's source>"}]}
@@ -148,6 +149,11 @@ Rules:
   case's own sources. Most cases match none; then "seen_before" is []. At most 3. A story is never a source or a
   fact about this client: don't cite it in findings, evidence, actions or the path, and never mention it in the
   client view.
+- Team lessons: these are steps the team had to add by hand because an earlier plan missed them. When this case
+  shows a lesson's "Spot this" pattern, include its team step as an action, give it the lesson's owner unless this
+  case clearly needs someone else, and set "lesson_id". The action still needs this case's own number, start and
+  target from its sources. A lesson is never a source or a fact about this client: don't cite it in findings or
+  evidence, and never mention it in the client view. Most cases match few or none.
 - The client view uses plain words, no internal flags, no unconfirmed numbers, no source notes, no jargon.
   Never say "Balanced Scorecard" or "OKR".
 ${OUR_ENGAGEMENT_RULE}
@@ -185,7 +191,7 @@ export function cleanRoadmapBody(body) {
   return { contactId, goal, confirmed, numbers, unconfirmed, documents, notes, warnings, story };
 }
 
-export function buildRoadmapContent(c, catalog) {
+export function buildRoadmapContent(c, catalog, { lessons = LESSONS } = {}) {
   const L = [];
   L.push(`THE GOAL (confirmed): ${c.goal}`);
   L.push("\nCONFIRMED FACTS:");
@@ -215,6 +221,7 @@ export function buildRoadmapContent(c, catalog) {
   L.push("\nSERVICE CATALOG (service_id: what it solves):");
   for (const s of catalog) L.push(`- ${s.service_id}: ${s.name}. ${String(s.problem_solved ?? "").slice(0, 300)}`);
   L.push(storiesBlock());
+  L.push(lessonsBlock(lessons));
   L.push("\nAnswer as JSON only.");
   return L.join("\n");
 }
@@ -231,7 +238,7 @@ function jsonFrom(text) {
 }
 
 /** Validates the roadmap: grounded findings, complete actions, known services, no IDs or prices. */
-export function parseRoadmapReply(text, c, catalog) {
+export function parseRoadmapReply(text, c, catalog, { lessons = LESSONS } = {}) {
   const p = jsonFrom(text);
   if (!p || typeof p !== "object") return null;
   const files = new Set(c.documents.map((d) => d.filename));
@@ -268,6 +275,7 @@ export function parseRoadmapReply(text, c, catalog) {
   const noLenderFigures = (t, context = t) => (FIN.test(context) ? t.replace(AMT, "[from the lender]") : t);
   const dropped = { findings: 0, actions: 0 };
   const actions = [];
+  const lessonOf = new Map(); // action → the lesson_id the model gave, checked once the actions are numbered
   for (const a of Array.isArray(p.actions) ? p.actions : []) {
     const due = str(a?.due, 20).match(/^week\s*(\d{1,2})$/i);
     const week = due ? Number(due[1]) : 0;
@@ -291,11 +299,17 @@ export function parseRoadmapReply(text, c, catalog) {
       dropped.actions++;
       continue;
     }
-    if (actions.length < MAX_ACTIONS) actions.push({ id: `A${actions.length + 1}`, ...item, _was: str(a?.id, 10) });
+    if (actions.length < MAX_ACTIONS) {
+      const kept = { id: `A${actions.length + 1}`, ...item, _was: str(a?.id, 10) };
+      lessonOf.set(kept, a?.lesson_id);
+      actions.push(kept);
+    }
   }
   // Re-number, and map the model's ids to ours for the findings' "feeds".
   const idMap = new Map(actions.map((a) => [a._was.toUpperCase(), a.id]));
   for (const a of actions) delete a._was;
+  // Team lessons this plan applied (advisor side only); an unknown lesson_id is dropped, the action stays.
+  const lessons_used = applyLessonIds(actions, lessonOf, lessons);
 
   const findings = [];
   for (const f of Array.isArray(p.findings) ? p.findings : []) {
@@ -359,7 +373,7 @@ export function parseRoadmapReply(text, c, catalog) {
   };
   // Our stories this case matches (advisor side only); [] is "no match".
   const seen_before = parseSeenBefore(p.seen_before, { okSource, fits: (t) => claimFits(t, allKnown), clean });
-  return { findings: capFindings(findings, MAX_FINDINGS), path, actions, client_view, dropped, seen_before, stories_checked: STORIES.length };
+  return { findings: capFindings(findings, MAX_FINDINGS), path, actions, client_view, dropped, seen_before, stories_checked: STORIES.length, lessons_used, lessons_checked: lessons.length };
 }
 
 /** Keeps the first n findings, but never cuts the only strength or the only opportunity to make room. */
