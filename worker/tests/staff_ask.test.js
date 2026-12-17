@@ -52,11 +52,11 @@ describe("staff ask", () => {
     assert.match((await res.json()).error, /ANTHROPIC_API_KEY/);
   });
 
-  it("splits proposals off the answer and keeps only well-formed ones, at most 3", async () => {
+  it("splits proposals off the answer and keeps only well-formed ones", async () => {
     const { splitProposals } = await import("../src/staff_ask.js");
     const r = splitProposals('Verify revenue from the 2025 return.\n<proposals>[{"type":"verify_number","metric_id":"revenue_ttm","candidate_id":12,"why":"filed"},{"type":"send_email","to":"x"},{"type":"not_available","metric_id":"ar_aging"},{"type":"add_note","text":"Ask about Ortiz"},{"type":"run_review","scope":"all"},{"type":"client_list","metric_id":"debt_terms"}]</proposals>');
     assert.equal(r.answer, "Verify revenue from the 2025 return.");
-    assert.deepEqual(r.proposals.map((p) => p.type), ["verify_number", "add_note", "run_review"]);
+    assert.deepEqual(r.proposals.map((p) => p.type), ["verify_number", "add_note", "run_review", "client_list"]);
     assert.deepEqual(splitProposals("No changes.").proposals, []);
     const f = splitProposals('Verify it.\n```json\n<proposals>[{"type":"verify_number","metric_id":"revenue_ttm","candidate_id":"#4812"}]</proposals>\n```');
     assert.equal(f.answer, "Verify it.");
@@ -64,4 +64,35 @@ describe("staff ask", () => {
     assert.deepEqual(splitProposals('Half <proposals>[{"type":"add_note"').proposals, []);
     assert.equal(splitProposals('Half <proposals>[{"type":"add_note"').answer, "Half");
   });
+  it("parses plan, fact and number cards the advisor asks for, at most 5, and the prompt teaches them", async () => {
+    const { splitProposals, STAFF_ASK_SYSTEM } = await import("../src/staff_ask.js");
+    const r = splitProposals(`Here are the changes.\n<proposals>${JSON.stringify([
+      { type: "milestone_add", when: "Month 3", what: "Lender call booked", why: "you asked" },
+      { type: "milestone_edit", milestone_id: "M1", what: "Books caught up through October" },
+      { type: "action_add", what: "Open an owner-draw account", owner: "staff:3", due: "Week 2", number: "Owner draws", start: "mixed in", target: "separate", while_waiting: true },
+      { type: "action_add", what: "No owner", due: "Week 2", number: "x", start: "x", target: "x" },
+      { type: "action_edit", action_id: "A1", due: "Week 3", owner: "kind:client" },
+      { type: "client_view", title: "Your next 90 days", steps: ["Catch up the books", 7, "Book the lender call"] },
+      { type: "total", metric_id: "cash_on_hand", candidate_ids: ["#12", 13] },
+    ])}</proposals>`);
+    assert.deepEqual(r.proposals.map((p) => p.type), ["milestone_add", "milestone_edit", "action_add", "action_edit", "client_view"]);
+    assert.deepEqual(r.proposals[2], { type: "action_add", what: "Open an owner-draw account", owner: "staff:3", due: "Week 2", number: "Owner draws", start: "mixed in", target: "separate", while_waiting: true, why: "" });
+    assert.deepEqual(r.proposals[3], { type: "action_edit", action_id: "A1", due: "Week 3", owner: "kind:client", why: "" });
+    assert.deepEqual(r.proposals[4].steps, ["Catch up the books", "Book the lender call"]);
+    const n = splitProposals(`x<proposals>${JSON.stringify([
+      { type: "total", metric_id: "cash_on_hand", candidate_ids: ["#12", 13] },
+      { type: "company", file_id: 44, decision: "related" },
+      { type: "company", file_id: 44, decision: "delete" },
+      { type: "hold_number", metric_id: "ar_30_60_90", reason: "other", note: "AR report is wrong" },
+    ])}</proposals>`);
+    assert.deepEqual(n.proposals, [
+      { type: "total", metric_id: "cash_on_hand", candidate_ids: [12, 13], why: "" },
+      { type: "company", file_id: 44, decision: "related", why: "" },
+      { type: "hold_number", metric_id: "ar_30_60_90", reason: "other", note: "AR report is wrong", why: "" },
+    ]);
+    for (const t of ["action_add", "action_edit", "milestone_add", "milestone_edit", "client_view", "total", "company", "hold_number"]) assert.match(STAFF_ASK_SYSTEM, new RegExp(t));
+    assert.match(STAFF_ASK_SYSTEM, /up to 5 changes/);
+    assert.match(STAFF_ASK_SYSTEM, /only when the team member asks/i);
+  });
 });
+
