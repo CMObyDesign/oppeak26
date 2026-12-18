@@ -94,5 +94,22 @@ describe("staff ask", () => {
     assert.match(STAFF_ASK_SYSTEM, /up to 5 changes/);
     assert.match(STAFF_ASK_SYSTEM, /only when the team member asks/i);
   });
+  it("parses a number given in conversation, a hold's period and an empty closing, and the prompt says to confirm first", async () => {
+    const { splitProposals, STAFF_ASK_SYSTEM } = await import("../src/staff_ask.js");
+    const r = splitProposals(`ok<proposals>${JSON.stringify([
+      { type: "given_number", metric_id: "cash_on_hand", value: 20000, period: "2025-10-31", note: "from the bank app", why: "you said so" },
+      { type: "given_number", metric_id: "revenue_ttm", value: "540,000", period: "2025" },
+      { type: "given_number", metric_id: "revenue_ttm", value: 540000 },
+      { type: "hold_number", metric_id: "working_capital", reason: "waiting_documents", note: "Oct balance sheet", period: "2025-10-31" },
+      { type: "client_view", closing: "" },
+    ])}</proposals>`);
+    assert.deepEqual(r.proposals, [
+      { type: "given_number", metric_id: "cash_on_hand", value: 20000, period: "2025-10-31", note: "from the bank app", why: "you said so" },
+      { type: "hold_number", metric_id: "working_capital", reason: "waiting_documents", note: "Oct balance sheet", period: "2025-10-31", why: "" },
+      { type: "client_view", closing: "", why: "" },
+    ]);
+    assert.match(STAFF_ASK_SYSTEM, /given_number/);
+    assert.match(STAFF_ASK_SYSTEM, /which number, the period and the value/);
+  });
 });
 

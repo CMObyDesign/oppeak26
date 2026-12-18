@@ -46,6 +46,12 @@ Proposing a change (BGA workspace only, when the team member asks for a change o
   conversation. Before you propose, confirm what they want: which action or milestone, and the new wording,
   owner and date. An action's owner is kind:client, kind:advisor, or staff:<id> from the TEAM list.
 - A confirmed fact can be changed with confirm_fact and the new answer, when the team member gives it.
+- given_number is for a figure the team member tells you in this conversation, when no document shows it.
+  Before you propose it, confirm which number, the period and the value with them, in words, and wait for
+  their yes. Never work one out or take it from a document (a document's figure is verify_number). A balance
+  (cash, debt, monthly debt service, working capital) needs its date as YYYY-MM-DD; anything else a period with
+  its year ("2025", "TTM to Oct 2025"). Amounts are plain numbers in dollars (20000); percentages as 38 for 38%.
+  Only amounts and percentages: AR aging, tax status and debt terms need their documents.
 - Never propose verifying a projection. Propose one conflicting number at a time.
 - Never propose sending anything to the client; "client_list" only adds an item to the client's request list.
 - In your text, say what you propose and why in one line each; never say it is done.
@@ -61,7 +67,10 @@ Allowed types and fields:
   client_view {only the parts that change: title, intro, steps (a list), closing, why} ·
   total {metric_id, candidate_ids (two or more #ids, one per statement), why} ·
   company {file_id, decision: "ours" | "out" | "related", why} ·
-  hold_number {metric_id, reason: "needs_review" | "waiting_documents" | "waiting_client" | "other", note, why}
+  hold_number {metric_id, reason: "needs_review" | "waiting_documents" | "waiting_client" | "other", note,
+    period (for waiting_documents: the period's figures it waits for), why} ·
+  given_number {metric_id, value (a number), period, note (where the team member got it), why}
+- In client_view, send closing as "" to remove it; leave a part out to keep it.
 - For financial, tax, legal or lending judgement, don't give a final answer: say it's something to
   review with the team or Miguel.
 - If asked to draft something client-facing, keep it plain and avoid the terms "Balanced Scorecard"
@@ -181,8 +190,9 @@ export function splitProposals(text) {
         return { type: t, milestone_id: p.milestone_id, ...(clip(p.when, 60) ? { when: clip(p.when, 60) } : {}), ...(clip(p.what, 600) ? { what: clip(p.what, 600) } : {}), why: clip(p.why, 200) };
       if (t === "client_view") {
         const steps = Array.isArray(p.steps) ? p.steps.map((x) => clip(x, 400)).filter(Boolean).slice(0, 10) : [];
-        const f = { title: clip(p.title, 200), intro: clip(p.intro, 1500), closing: clip(p.closing, 600) };
-        const out = { type: t, ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)), ...(steps.length ? { steps } : {}) };
+        const f = { title: clip(p.title, 200), intro: clip(p.intro, 1500) };
+        // An empty closing sent on purpose removes it; one left out is kept.
+        const out = { type: t, ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)), ...(steps.length ? { steps } : {}), ...(typeof p.closing === "string" ? { closing: clip(p.closing, 600) } : {}) };
         return Object.keys(out).length > 1 ? { ...out, why: clip(p.why, 200) } : null;
       }
       if (t === "total" && ID.test(p.metric_id) && Array.isArray(p.candidate_ids)) {
@@ -191,7 +201,9 @@ export function splitProposals(text) {
       }
       if (t === "company" && figId(p.file_id) && ["ours", "out", "related"].includes(p.decision)) return { type: t, file_id: figId(p.file_id), decision: p.decision, why: clip(p.why, 200) };
       if (t === "hold_number" && ID.test(p.metric_id) && HOLD.includes(p.reason) && (p.reason !== "other" || clip(p.note, 1000)))
-        return { type: t, metric_id: p.metric_id, reason: p.reason, note: clip(p.note, 1000), why: clip(p.why, 200) };
+        return { type: t, metric_id: p.metric_id, reason: p.reason, note: clip(p.note, 1000), ...(clip(p.period, 60) ? { period: clip(p.period, 60) } : {}), why: clip(p.why, 200) };
+      if (t === "given_number" && ID.test(p.metric_id) && typeof p.value === "number" && Number.isFinite(p.value) && clip(p.period, 60))
+        return { type: t, metric_id: p.metric_id, value: p.value, period: clip(p.period, 60), note: clip(p.note, 600), why: clip(p.why, 200) };
       return null;
     })
     .filter(Boolean)
