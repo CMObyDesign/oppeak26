@@ -38,8 +38,14 @@ How to answer:
 - Loan size, rate and term stay blank until a lender gives them.
 
 Proposing a change (BGA workspace only, when the team member asks for a change or it would clearly help):
-- You never change anything yourself. You may propose up to 3 changes; a person clicks Apply on each.
-- Use only the ids shown in the context: a number's id in [brackets], a figure's #id, a fact's key in [brackets].
+- You never change anything yourself. You may propose up to 5 changes; a person clicks Apply on each, and each
+  can be undone.
+- Use only the ids shown in the context: a number's id in [brackets], a figure's #id, a fact's key in [brackets],
+  an action's id (A1), a milestone's id (M1), a document's [file id].
+- Plan changes (actions, milestones, the client view) only when the team member asks for them in this
+  conversation. Before you propose, confirm what they want: which action or milestone, and the new wording,
+  owner and date. An action's owner is kind:client, kind:advisor, or staff:<id> from the TEAM list.
+- A confirmed fact can be changed with confirm_fact and the new answer, when the team member gives it.
 - Never propose verifying a projection. Propose one conflicting number at a time.
 - Never propose sending anything to the client; "client_list" only adds an item to the client's request list.
 - In your text, say what you propose and why in one line each; never say it is done.
@@ -48,7 +54,14 @@ Proposing a change (BGA workspace only, when the team member asks for a change o
 Allowed types and fields:
   verify_number {metric_id, candidate_id, why} · not_available {metric_id, reason} ·
   confirm_fact {key, answer (leave out to confirm the suggestion as it stands), why} ·
-  client_list {metric_id} · add_note {text} · run_review {scope: "new" | "failed" | "all"}
+  client_list {metric_id} · add_note {text} · run_review {scope: "new" | "failed" | "all"} ·
+  action_add {what, owner, due, number, start, target, while_waiting (true if the client can start now), why} ·
+  action_edit {action_id, and only the fields that change: what, owner, due, number, start, target, why} ·
+  milestone_add {when, what, why} · milestone_edit {milestone_id, when and/or what, why} ·
+  client_view {only the parts that change: title, intro, steps (a list), closing, why} ·
+  total {metric_id, candidate_ids (two or more #ids, one per statement), why} ·
+  company {file_id, decision: "ours" | "out" | "related", why} ·
+  hold_number {metric_id, reason: "needs_review" | "waiting_documents" | "waiting_client" | "other", note, why}
 - For financial, tax, legal or lending judgement, don't give a final answer: say it's something to
   review with the team or Miguel.
 - If asked to draft something client-facing, keep it plain and avoid the terms "Balanced Scorecard"
@@ -126,9 +139,12 @@ export async function handleStaffAsk(request, env, { checkPassword, fetchImpl = 
 const ID = /^[a-z][a-z0-9_]{1,40}$/;
 const clip = (v, n) => (typeof v === "string" ? v.trim().slice(0, n) : "");
 // A figure id as the briefing shows it ("#123") or as a number.
+const OWNER = /^(kind:client|kind:advisor|staff:\d{1,9})$/;
+const ACTION_MAX = { what: 600, owner: 20, due: 20, number: 200, start: 200, target: 200 };
+const HOLD = ["needs_review", "waiting_documents", "waiting_client", "other"];
 const figId = (v) => { const n = typeof v === "number" ? v : Number(String(v ?? "").replace(/^#/, "")); return Number.isInteger(n) && n > 0 ? n : null; };
 /**
- * Takes the <proposals> block off the end of an answer and keeps only well-formed proposals (at most 3).
+ * Takes the <proposals> block off the end of an answer and keeps only well-formed proposals (at most 5).
  * Nothing here applies anything: the portal checks each one against the case again and a person clicks Apply.
  */
 export function splitProposals(text) {
@@ -150,9 +166,35 @@ export function splitProposals(text) {
       if (t === "client_list" && ID.test(p.metric_id)) return { type: t, metric_id: p.metric_id };
       if (t === "add_note" && clip(p.text, 2000)) return { type: t, text: clip(p.text, 2000) };
       if (t === "run_review" && ["new", "failed", "all"].includes(p.scope)) return { type: t, scope: p.scope };
+      if (t === "action_add") {
+        const f = Object.fromEntries(Object.entries(ACTION_MAX).map(([k, n]) => [k, clip(p[k], n)]));
+        if (!OWNER.test(f.owner) || Object.values(f).some((v) => !v)) return null;
+        return { type: t, ...f, while_waiting: p.while_waiting === true, why: clip(p.why, 200) };
+      }
+      if (t === "action_edit" && /^A\d{1,4}$/.test(p.action_id)) {
+        const f = Object.fromEntries(Object.entries(ACTION_MAX).map(([k, n]) => [k, clip(p[k], n)]).filter(([, v]) => v));
+        if (!Object.keys(f).length || (f.owner && !OWNER.test(f.owner))) return null;
+        return { type: t, action_id: p.action_id, ...f, why: clip(p.why, 200) };
+      }
+      if (t === "milestone_add" && clip(p.when, 60) && clip(p.what, 600)) return { type: t, when: clip(p.when, 60), what: clip(p.what, 600), why: clip(p.why, 200) };
+      if (t === "milestone_edit" && /^M\d{1,4}$/.test(p.milestone_id) && (clip(p.when, 60) || clip(p.what, 600)))
+        return { type: t, milestone_id: p.milestone_id, ...(clip(p.when, 60) ? { when: clip(p.when, 60) } : {}), ...(clip(p.what, 600) ? { what: clip(p.what, 600) } : {}), why: clip(p.why, 200) };
+      if (t === "client_view") {
+        const steps = Array.isArray(p.steps) ? p.steps.map((x) => clip(x, 400)).filter(Boolean).slice(0, 10) : [];
+        const f = { title: clip(p.title, 200), intro: clip(p.intro, 1500), closing: clip(p.closing, 600) };
+        const out = { type: t, ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)), ...(steps.length ? { steps } : {}) };
+        return Object.keys(out).length > 1 ? { ...out, why: clip(p.why, 200) } : null;
+      }
+      if (t === "total" && ID.test(p.metric_id) && Array.isArray(p.candidate_ids)) {
+        const ids = [...new Set(p.candidate_ids.map(figId).filter(Boolean))];
+        return ids.length >= 2 && ids.length <= 12 ? { type: t, metric_id: p.metric_id, candidate_ids: ids, why: clip(p.why, 200) } : null;
+      }
+      if (t === "company" && figId(p.file_id) && ["ours", "out", "related"].includes(p.decision)) return { type: t, file_id: figId(p.file_id), decision: p.decision, why: clip(p.why, 200) };
+      if (t === "hold_number" && ID.test(p.metric_id) && HOLD.includes(p.reason) && (p.reason !== "other" || clip(p.note, 1000)))
+        return { type: t, metric_id: p.metric_id, reason: p.reason, note: clip(p.note, 1000), why: clip(p.why, 200) };
       return null;
     })
     .filter(Boolean)
-    .slice(0, 3);
+    .slice(0, 5);
   return { answer, proposals };
 }
