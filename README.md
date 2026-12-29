@@ -170,3 +170,7 @@ labels; the Worker rejects anything Solomon returns outside this set.
 ## Maintainer
 
 Spark Agency — hello@glassdoormarketing.com
+
+## License
+
+Proprietary. Copyright (c) 2026 Glassdoor Marketing Co. (DBA Spark Agency). All rights reserved. See [`LICENSE`](LICENSE).
