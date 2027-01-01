@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 
 import worker from "../src/index.js";
 import { gatePortalPass, isStaffPass, portalPassFor, signPortalPass } from "../src/portal_pass.js";
-import { handleGuide, neverHits, splitCards } from "../src/guide/guide.js";
+import { handleGuide, humanText, neverHits, splitCards } from "../src/guide/guide.js";
 import { checkGapAnswer, gapById, openGaps, FIELD_IDS } from "../src/guide/gap_map.js";
 import { systemFor } from "../src/guide/audiences.js";
 
@@ -149,8 +149,8 @@ describe("cards", () => {
     const raw = `x<cards>[{"type":"send_referral","name":"Ana","email":"ana@shop.co","phone":"(555) 010-2000"},{"type":"text_line"}]</cards>`;
     const { cards } = splitCards(raw, "affiliate", [], { textNumber: "+15550100000", partnerNumber: "1042" });
     assert.deepEqual(cards[0], { type: "send_referral", name: "Ana", email: "ana@shop.co", phone: "5550102000", goal: "" });
-    assert.equal(cards[1].keyword, "MYCFO 1042");
-    assert.match(cards[1].text, /Text MYCFO 1042 to \+15550100000/);
+    assert.equal(cards[1].keyword, "CFO 1042");
+    assert.equal(cards[1].text, "Text CFO 1042 to +15550100000 to get started with CFO by Design.");
     const intl = splitCards(`x<cards>[{"type":"send_referral","name":"Omar","email":"o@x.ae","phone":"+971501234567"}]</cards>`, "affiliate", []);
     assert.equal(intl.cards[0].phone, ""); // not a US number: email only
     const us = splitCards(`x<cards>[{"type":"send_referral","name":"Ana","email":"a@b.co","phone":"+1 (555) 210-3000"}]</cards>`, "affiliate", []);
@@ -175,9 +175,53 @@ describe("who runs what", () => {
 describe("prompts", () => {
   it("each audience gets the core rules and its own cards", () => {
     assert.match(systemFor("client"), /underwriting/);
-    assert.match(systemFor("affiliate"), /MYCFO/);
+    assert.match(systemFor("affiliate"), /texts CFO /);
+    assert.doesNotMatch(systemFor("affiliate"), /MYCFO/);
     assert.match(systemFor("lead"), /business_health/);
     assert.throws(() => systemFor("team"));
+  });
+});
+
+describe("Solomon's voice", () => {
+  it("every audience gets the same voice", () => {
+    for (const a of ["client", "lead", "affiliate"]) {
+      const p = systemFor(a);
+      assert.match(p, /HOW YOU SOUND/);
+      assert.match(p, /No headings, no emoji, no em dashes/);
+      assert.match(p, /Wise means/);
+    }
+  });
+  it("the instructions don't use the em dashes they forbid", () => {
+    for (const a of ["client", "lead", "affiliate"]) assert.doesNotMatch(systemFor(a), /\u2014/);
+  });
+  it("headings become plain lines; bold, lists and hashtags stay", () => {
+    assert.equal(humanText("## Who to look for\n\n- **Owners** short on cash\n1. Ask"), "Who to look for\n\n- **Owners** short on cash\n1. Ask");
+    assert.equal(humanText("Your #1 cost is fuel."), "Your #1 cost is fuel.");
+  });
+  it("em dashes become ordinary punctuation", () => {
+    assert.equal(humanText("Cash is tight \u2014 start there."), "Cash is tight, start there.");
+    assert.equal(humanText("Cash\u2014not profit\u2014pays rent."), "Cash, not profit, pays rent.");
+    assert.equal(humanText("Start here. \u2014 Your team"), "Start here. Your team");
+    assert.equal(humanText("\u2014 First\n\u2014 Second"), "- First\n- Second");
+    assert.equal(humanText("It takes 3\u20144 weeks."), "It takes 3 to 4 weeks.");
+    assert.equal(humanText("January \u2013 March"), "January \u2013 March");
+  });
+  it("emoji go, and the words around them stay tidy", () => {
+    assert.equal(humanText("\u{1F449} Send it today \u{1F44D}."), "Send it today.");
+    assert.equal(humanText("Good \u{1F44D}\u{1F3FD} work"), "Good work");
+    assert.equal(humanText("QuickBooks\u00AE, 10 trucks"), "QuickBooks\u00AE, 10 trucks");
+  });
+  it("the answer that leaves is cleaned, and still checked against the never list", async () => {
+    const ask = async (text) => {
+      const r = await handleGuide(req("/asksolomon/guide", "", { audience: "lead", messages: [{ role: "user", content: "hi" }] }), env, {
+        checkPassword: () => true,
+        fetchImpl: async () => new Response(JSON.stringify({ content: [{ type: "text", text }] }), { status: 200 }),
+      });
+      return r.json();
+    };
+    assert.equal((await ask("## Cash\n\nIt is tight \u2014 start there \u{1F44D}")).answer, "Cash\n\nIt is tight, start there");
+    assert.deepEqual((await ask("Our rate \u{1F44D} is 8% APR")).blocked, ["rate"]);
+    assert.equal((await ask("\u{1F44D}")).error, "Empty answer");
   });
 });
 
