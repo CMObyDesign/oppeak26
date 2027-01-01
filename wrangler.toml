@@ -17,6 +17,8 @@ keep_vars = true
 # Non-sensitive defaults - safe to commit. Production can override these
 # in Cloudflare Worker environment variables without code changes.
 GHL_LOCATION_ID = "oLIENQCtGnt9U6gfLhE5"
+# The public text line (Liz, Jan 1 2027). People text CFO to it to opt in; partners' text line uses it.
+CFO_TEXT_NUMBER = "(352) 717-9635"
 BOOKING_LINK_47 = "https://my.cfobydesign.com/widget/booking/D3yNZNFtqIYsChkOgQc9"
 # Booking link used on the marketing audit ("Book a 30-minute call with a human"
 # CTA). Separate from BOOKING_LINK_47 because the audit funnel warms leads via

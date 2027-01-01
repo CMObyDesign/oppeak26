@@ -105,6 +105,25 @@ export function neverHits(text) {
   return [...new Set(NEVER.filter((n) => n.re.test(text)).map((n) => n.why))];
 }
 
+// ---- how it reads ----
+const EMOJI = String.raw`(?:(?![\u00A9\u00AE\u2122])[\p{Extended_Pictographic}\p{Regional_Indicator}][\p{Emoji_Modifier}\uFE0F\u200D\u20E3]*)+`;
+const EMOJI_BEFORE_STOP = new RegExp(`[ \\t]*${EMOJI}(?=[ \\t]*(?:[.,!?;:]|$))`, "gmu");
+const EMOJI_ANY = new RegExp(`${EMOJI}[ \\t]?`, "gu");
+
+/** Solomon talks, he doesn't write reports: no headings, emoji or em dashes, even when the model slips. */
+export function humanText(text) {
+  return String(text)
+    .replace(/^[ \t]{0,3}#{1,6}[ \t]+/gm, "")
+    .replace(EMOJI_BEFORE_STOP, "")
+    .replace(EMOJI_ANY, "")
+    .replace(/^([ \t]*)\u2014[ \t]*/gm, "$1- ")
+    .replace(/(\d)[ \t]*\u2014[ \t]*(?=\$?\d)/g, "$1 to ")
+    .replace(/([.!?:;,])[ \t]*\u2014[ \t]*/g, "$1 ")
+    .replace(/[ \t]*\u2014[ \t]*$/gm, "")
+    .replace(/[ \t]*\u2014[ \t]*/g, ", ")
+    .trim();
+}
+
 // ---- cards ----
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export function splitCards(text, audience, open, extras = {}) {
@@ -156,9 +175,9 @@ export function splitCards(text, audience, open, extras = {}) {
         const p = extras.partnerNumber ? ` ${extras.partnerNumber}` : "";
         return {
           type: t,
-          keyword: `MYCFO${p}`,
-          text: n ? `Text MYCFO${p} to ${n} and the CFO by Design team will reach out.` : "",
-          ready: Boolean(n), // the number is decision D12; until it's set the Back Office shows the referral form
+          keyword: `CFO${p}`,
+          text: n ? `Text CFO${p} to ${n} to get started with CFO by Design.` : "",
+          ready: Boolean(n), // without a number the Back Office shows the referral form
         };
       }
       return null;
@@ -259,8 +278,8 @@ export async function handleGuide(request, env, { checkPassword, fetchImpl = fet
   if (!res.ok) return json({ success: false, error: `Claude API ${res.status}` }, 502);
   const data = await res.json().catch(() => null);
   const raw = (data?.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n").trim();
-  let { answer, cards, asked } = splitCards(raw, audience, gaps, { textNumber: env.MYCFO_TEXT_NUMBER || "", partnerNumber });
-  answer = redactText(answer);
+  let { answer, cards, asked } = splitCards(raw, audience, gaps, { textNumber: env.CFO_TEXT_NUMBER || "", partnerNumber });
+  answer = humanText(redactText(answer));
   if (!answer) return json({ success: false, error: "Empty answer" }, 502);
   const hits = neverHits(answer);
   if (hits.length) {
