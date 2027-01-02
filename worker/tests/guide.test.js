@@ -211,6 +211,18 @@ describe("Solomon's voice", () => {
     assert.equal(humanText("Good \u{1F44D}\u{1F3FD} work"), "Good work");
     assert.equal(humanText("QuickBooks\u00AE, 10 trucks"), "QuickBooks\u00AE, 10 trucks");
   });
+  it("never claims experience: the rule names the phrases, and the one he used is reworded", () => {
+    for (const a of ["client", "lead", "affiliate"]) {
+      assert.match(systemFor(a), /"what I've seen work"/);
+      assert.match(systemFor(a), /"in my experience"/);
+    }
+    assert.equal(humanText("Here's what I've seen work: ask about cash."), "Here's what tends to work: ask about cash.");
+    assert.equal(humanText("What I\u2019ve seen work best is a question."), "What tends to work best is a question.");
+    assert.equal(humanText("From what I have seen work, start small."), "From what tends to work, start small.");
+    // Reading their file is not a claim of experience.
+    assert.equal(humanText("I've seen your October statement."), "I've seen your October statement.");
+    assert.equal(humanText("That's what I've seen working through your file."), "That's what I've seen working through your file.");
+  });
   it("the answer that leaves is cleaned, and still checked against the never list", async () => {
     const ask = async (text) => {
       const r = await handleGuide(req("/asksolomon/guide", "", { audience: "lead", messages: [{ role: "user", content: "hi" }] }), env, {
@@ -294,6 +306,25 @@ describe("guide route", () => {
     assert.equal(j.audience, "client");
     assert.ok(seen[0].system[0].text.includes("talking with a client"));
     assert.ok(j.open_gaps.some((g) => g.id === "spouse"));
+  });
+  it("the text line uses the partner number the Back Office signed, then the contact's own", async () => {
+    const line = async ({ pn, role = "affiliate", key = ABO, field } = {}) => {
+      const now = Math.floor(Date.now() / 1000);
+      const token = await signPortalPass({ v: 1, aud: "solomon", role, cid: "contact_1", ...(pn !== undefined ? { pn } : {}), ep: "/asksolomon/guide", m: "POST", iat: now, exp: now + 60 }, key);
+      const r = req("/asksolomon/guide", token, { pn: "6666", messages: [{ role: "user", content: "How do they text?" }] });
+      assert.equal(await gatePortalPass(r, env), null);
+      const res = await handleGuide(r, { ...env, CFO_TEXT_NUMBER: "(555) 010-0000" }, {
+        checkPassword: () => false,
+        fetchImpl: claude('Here is the line.<cards>[{"type":"text_line"}]</cards>', []),
+        fetchContact: async () => ({ contact: { id: "contact_1", tags: [], customFields: field ? [{ id: "ZgOqzun1vdOPyeJUUPdl", value: field }] : [] } }),
+      });
+      return (await res.json()).cards[0]?.keyword;
+    };
+    assert.equal(await line({ pn: "2077" }), "CFO 2077"); // HighLevel field empty
+    assert.equal(await line({ pn: "2077", field: "1042" }), "CFO 2077"); // the Back Office wins
+    assert.equal(await line({ field: "1042" }), "CFO 1042"); // an older pass without the number
+    for (const pn of ["78 29 STOP", "x".repeat(21), 2077, ""]) assert.equal(await line({ pn, field: "1042" }), "CFO 1042"); // not a partner number
+    assert.equal(await line(), "CFO");
   });
   it("swaps an answer that breaks a rule for a safe hand-off", async () => {
     const { j } = await call(await passFor("lead"), { messages: [{ role: "user", content: "What rate?" }] }, "Rates start around 8% for you.");
