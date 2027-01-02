@@ -110,7 +110,10 @@ const EMOJI = String.raw`(?:(?![\u00A9\u00AE\u2122])[\p{Extended_Pictographic}\p
 const EMOJI_BEFORE_STOP = new RegExp(`[ \\t]*${EMOJI}(?=[ \\t]*(?:[.,!?;:]|$))`, "gmu");
 const EMOJI_ANY = new RegExp(`${EMOJI}[ \\t]?`, "gu");
 
-/** Solomon talks, he doesn't write reports: no headings, emoji or em dashes, even when the model slips. */
+// He's an AI guide with no track record of his own, so "what I've seen work" becomes "what tends to work".
+const SEEN_WORK = /\b(what) I(?:['\u2019]ve| have) seen work\b/gi;
+
+/** Solomon talks, he doesn't write reports: no headings, emoji, em dashes or claimed experience, even when the model slips. */
 export function humanText(text) {
   return String(text)
     .replace(/^[ \t]{0,3}#{1,6}[ \t]+/gm, "")
@@ -121,6 +124,7 @@ export function humanText(text) {
     .replace(/([.!?:;,])[ \t]*\u2014[ \t]*/g, "$1 ")
     .replace(/[ \t]*\u2014[ \t]*$/gm, "")
     .replace(/[ \t]*\u2014[ \t]*/g, ", ")
+    .replace(SEEN_WORK, "$1 tends to work")
     .trim();
 }
 
@@ -219,6 +223,9 @@ their words; "not sure" is fine. Whenever you ask one, also add {"type":"asked",
 isn't asked again; it doesn't count toward the 2 cards):\n${lines.join("\n")}`;
 }
 
+/** A partner number, or "" when it isn't shaped like one. It goes into a line people text, so nothing else gets in. */
+const partnerNumberOf = (v) => (typeof v === "string" && /^[\w-]{1,20}$/.test(v) ? v : "");
+
 export async function handleGuide(request, env, { checkPassword, fetchImpl = fetch, fetchContact = fetchGhlContact }) {
   const pass = portalPassFor(request);
   const asGuest = pass && GUIDE_ROLES.has(pass.role);
@@ -251,7 +258,8 @@ export async function handleGuide(request, env, { checkPassword, fetchImpl = fet
     const { contact } = await fetchContact(contactId, env);
     if (!contact) return json({ success: false, error: "Contact not found" }, 404);
     if (audience === "affiliate") {
-      partnerNumber = String(readCustomField(contact, "partner_number", { partner_number: "ZgOqzun1vdOPyeJUUPdl" }) || "").replace(/[^\w-]/g, "").slice(0, 20);
+      // The Back Office signs the partner's number into the pass; the contact's own field is the fallback.
+      partnerNumber = (asGuest && partnerNumberOf(pass.pn)) || String(readCustomField(contact, "partner_number", { partner_number: "ZgOqzun1vdOPyeJUUPdl" }) || "").replace(/[^\w-]/g, "").slice(0, 20);
     } else {
       for (const k of new Set([...GAP_FIELD_KEYS, ...DRIVER_FIELDS.map(([key]) => key)])) profile[k] = readCustomField(contact, k, FIELD_IDS);
       signals = tagsToSignals(Array.isArray(contact.tags) ? contact.tags : []).signals;
