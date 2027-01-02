@@ -150,7 +150,9 @@ export function fixTextLine(text, given, ours) {
     // The words since the last sentence or the last number, from the last "text" on.
     const before = all.slice(0, at).split(/[.!?]\s|\n/).pop().split(PHONE).pop();
     const verb = before.match(/\btext(?:s|ing)?\b(?![\s\S]*\btext(?:s|ing)?\b)[\s\S]*$/i)?.[0] ?? "";
-    return /\bCFO\b/.test(verb) && !/\b(?:call|phone|dial|ring|talk|speak|reach)/i.test(verb) ? ours : m;
+    // "Or call us at" switches to calling. "To reach the team at" and "to schedule a call at" say why to text.
+    const calling = /(?<!\b(?:a|the|your|phone) )\b(?:call|dial|ring)\b|(?<!\bto )\b(?:talk|speak|reach)\b/i.test(verb);
+    return /\bCFO\b/.test(verb) && !calling ? ours : m;
   });
 }
 
@@ -311,6 +313,7 @@ export async function handleGuide(request, env, { checkPassword, fetchImpl = fet
   const textNumber = env.CFO_TEXT_NUMBER || "";
   const mainNumber = env.CFO_MAIN_NUMBER || "";
   const given = new Set(phonesIn([clean.context, ...Object.values(profile).map((v) => String(v ?? "")), ...clean.messages.filter((m) => m.role === "user").map((m) => m.content)].join("\n")));
+  const theirs = new Set([...given].filter((n) => !phonesIn(mainNumber).includes(n))); // asking about the main number doesn't make it one to text
   const known = new Set([...given, ...phonesIn(`${textNumber}\n${mainNumber}`)]);
   const madeUp = (t) => phonesIn(t).some((n) => !known.has(n));
 
@@ -336,7 +339,7 @@ export async function handleGuide(request, env, { checkPassword, fetchImpl = fet
   const raw = (data?.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n").trim();
   let { answer, cards, asked } = splitCards(raw, audience, gaps, { textNumber, partnerNumber });
   cards = cards.filter((c) => c.type === "send_referral" || !Object.entries(c).some(([k, v]) => typeof v === "string" && !k.endsWith("_id") && madeUp(v)));
-  answer = fixTextLine(humanText(redactText(answer)), given, audience === "affiliate" ? textNumber : "");
+  answer = fixTextLine(humanText(redactText(answer)), theirs, audience === "affiliate" ? textNumber : "");
   if (!answer) return json({ success: false, error: "Empty answer" }, 502);
   const hits = [...neverHits(answer), ...(madeUp(answer) ? ["phone"] : [])];
   if (hits.length) {

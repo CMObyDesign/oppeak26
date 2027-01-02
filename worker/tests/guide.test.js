@@ -368,6 +368,15 @@ describe("guide route", () => {
       assert.equal((await ask("affiliate", either)).answer, either);
       assert.equal((await ask("affiliate", `If she won't text CFO by Design, she can call ${MAIN}.`)).answer, `If she won't text CFO by Design, she can call ${MAIN}.`);
       assert.equal((await ask("affiliate", `Text CFO 2077 to ${MAIN}.`)).answer, `Text CFO 2077 to ${OURS}.`);
+      // "To reach", "to speak" and "a call" say why to text, not to call instead.
+      for (const why of ["to reach the team at", "to speak with someone at", "to schedule a call at", "to our phone number,"]) {
+        assert.equal((await ask("affiliate", `Text CFO ${why} ${MAIN}.`)).answer, `Text CFO ${why} ${OURS}.`);
+      }
+      const quiet = `If she won't text CFO by Design, she may like to call ${MAIN}.`;
+      assert.equal((await ask("affiliate", quiet)).answer, quiet);
+      // Asking about the main number doesn't make it a number to text.
+      const asked = { messages: [{ role: "user", content: `Can someone text CFO to ${MAIN}?` }] };
+      assert.equal((await ask("affiliate", `Text CFO 2077 to ${MAIN}.`, { body: asked })).answer, `Text CFO 2077 to ${OURS}.`);
       assert.deepEqual((await ask("client", `Call the team at ${MAIN}.`)).blocked, []);
       assert.deepEqual((await ask("affiliate", "Or call CFO by Design at 786-555-4370.")).blocked, ["phone"]);
     });
