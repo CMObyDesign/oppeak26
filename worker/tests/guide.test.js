@@ -191,6 +191,15 @@ describe("Solomon's voice", () => {
       assert.match(p, /Wise means/);
     }
   });
+  it("he never says he saved or noted something; the card or form does that", () => {
+    for (const a of ["client", "lead", "affiliate"]) assert.match(systemFor(a), /Never say you noted, saved, sent or updated/);
+  });
+  it("partners hear how a text is credited: the team sees their number, the referral puts it in their Back Office", () => {
+    const p = systemFor("affiliate");
+    assert.match(p, /the team can see/);
+    assert.match(p, /shows up in their Back Office/);
+    assert.doesNotMatch(p, /never say a text credits them automatically/);
+  });
   it("the instructions don't use the em dashes they forbid", () => {
     for (const a of ["client", "lead", "affiliate"]) assert.doesNotMatch(systemFor(a), /\u2014/);
   });
@@ -328,19 +337,20 @@ describe("guide route", () => {
   });
   describe("phone numbers", () => {
     const OURS = "(555) 210-0000";
+    const MAIN = "(888) 555-2100";
     const ask = async (role, text, { body = {}, field, seen = [] } = {}) => {
       const now = Math.floor(Date.now() / 1000);
       const token = await signPortalPass({ v: 1, aud: "solomon", role, cid: "contact_1", ...(role === "affiliate" ? { pn: "2077" } : {}), ep: "/asksolomon/guide", m: "POST", iat: now, exp: now + 60 }, role === "affiliate" ? ABO : KEY);
       const r = req("/asksolomon/guide", token, { messages: [{ role: "user", content: "Can she text you?" }], ...body });
       assert.equal(await gatePortalPass(r, env), null);
-      const res = await handleGuide(r, { ...env, CFO_TEXT_NUMBER: OURS }, {
+      const res = await handleGuide(r, { ...env, CFO_TEXT_NUMBER: OURS, CFO_MAIN_NUMBER: MAIN }, {
         checkPassword: () => false,
         fetchImpl: claude(text, seen),
         fetchContact: async () => ({ contact: { id: "contact_1", tags: [], customFields: field ? [field] : [] } }),
       });
       return res.json();
     };
-    it("a partner's Solomon is given the exact line; clients and leads are told not to give a number", async () => {
+    it("a partner's Solomon is given the exact line; everyone gets the main number for calls", async () => {
       const seen = [];
       await ask("affiliate", "ok", { seen });
       await ask("client", "ok", { seen });
@@ -348,6 +358,18 @@ describe("guide route", () => {
       assert.ok(aff.includes(`"Text CFO 2077 to ${OURS} to get started with CFO by Design."`));
       assert.doesNotMatch(client, /Text CFO/);
       assert.match(client, /Never write a phone number/);
+      for (const t of [aff, client]) assert.ok(t.includes(`main number is ${MAIN}`));
+      assert.match(aff, /only when they ask how someone can text/);
+    });
+    it("the main number is for calls: it stays there, and never lands in the text line", async () => {
+      const keep = `Text CFO 2077 to ${OURS}, or call ${MAIN}.`;
+      assert.equal((await ask("affiliate", keep)).answer, keep);
+      const either = `She can text CFO 2077 to ${OURS} or reach the team at ${MAIN}.`;
+      assert.equal((await ask("affiliate", either)).answer, either);
+      assert.equal((await ask("affiliate", `If she won't text CFO by Design, she can call ${MAIN}.`)).answer, `If she won't text CFO by Design, she can call ${MAIN}.`);
+      assert.equal((await ask("affiliate", `Text CFO 2077 to ${MAIN}.`)).answer, `Text CFO 2077 to ${OURS}.`);
+      assert.deepEqual((await ask("client", `Call the team at ${MAIN}.`)).blocked, []);
+      assert.deepEqual((await ask("affiliate", "Or call CFO by Design at 786-555-4370.")).blocked, ["phone"]);
     });
     it("a made-up number for the text line becomes ours", async () => {
       for (const bad of ["786-555-4370", "**786-555-4370**", "(786) 555-4370", "+1 786.555.4370", "1-786-555-4370", "7865554370"]) {
