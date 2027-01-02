@@ -326,6 +326,57 @@ describe("guide route", () => {
     for (const pn of ["78 29 STOP", "x".repeat(21), 2077, ""]) assert.equal(await line({ pn, field: "1042" }), "CFO 1042"); // not a partner number
     assert.equal(await line(), "CFO");
   });
+  describe("phone numbers", () => {
+    const OURS = "(555) 210-0000";
+    const ask = async (role, text, { body = {}, field, seen = [] } = {}) => {
+      const now = Math.floor(Date.now() / 1000);
+      const token = await signPortalPass({ v: 1, aud: "solomon", role, cid: "contact_1", ...(role === "affiliate" ? { pn: "2077" } : {}), ep: "/asksolomon/guide", m: "POST", iat: now, exp: now + 60 }, role === "affiliate" ? ABO : KEY);
+      const r = req("/asksolomon/guide", token, { messages: [{ role: "user", content: "Can she text you?" }], ...body });
+      assert.equal(await gatePortalPass(r, env), null);
+      const res = await handleGuide(r, { ...env, CFO_TEXT_NUMBER: OURS }, {
+        checkPassword: () => false,
+        fetchImpl: claude(text, seen),
+        fetchContact: async () => ({ contact: { id: "contact_1", tags: [], customFields: field ? [field] : [] } }),
+      });
+      return res.json();
+    };
+    it("a partner's Solomon is given the exact line; clients and leads are told not to give a number", async () => {
+      const seen = [];
+      await ask("affiliate", "ok", { seen });
+      await ask("client", "ok", { seen });
+      const [aff, client] = seen.map((b) => b.system.map((x) => x.text).join("\n"));
+      assert.ok(aff.includes(`"Text CFO 2077 to ${OURS} to get started with CFO by Design."`));
+      assert.doesNotMatch(client, /Text CFO/);
+      assert.match(client, /Never write a phone number/);
+    });
+    it("a made-up number for the text line becomes ours", async () => {
+      for (const bad of ["786-555-4370", "**786-555-4370**", "(786) 555-4370", "+1 786.555.4370", "1-786-555-4370", "7865554370"]) {
+        const j = await ask("affiliate", `She texts **CFO** to ${bad} and the team takes it from there.`);
+        assert.ok(j.answer.includes(OURS), `${bad}: ${j.answer}`);
+        assert.doesNotMatch(j.answer, /4370/);
+        assert.deepEqual(j.blocked, []);
+      }
+    });
+    it("any other number he wasn't given never leaves", async () => {
+      const j = await ask("client", "Call the IRS at 800-555-1040.");
+      assert.deepEqual(j.blocked, ["phone"]);
+      assert.doesNotMatch(j.answer, /1040/);
+      assert.deepEqual((await ask("affiliate", "Call our office at 786-555-4370.")).blocked, ["phone"]);
+      assert.deepEqual((await ask("client", 'Book it.<cards>[{"type":"book_call","calendar":"advisor","why":"or call 786-555-4370"}]</cards>')).cards, []);
+    });
+    it("ours, and numbers from the person or their file, are fine; a number he wrote earlier is not", async () => {
+      assert.deepEqual((await ask("affiliate", "Text CFO 2077 to 555-210-0000.")).blocked, []);
+      const mine = { messages: [{ role: "user", content: "Is 786-555-4370 right for Ana?" }] };
+      assert.match((await ask("affiliate", "Yes, use (786) 555-4370 for Ana.", { body: mine })).answer, /555-4370/);
+      assert.deepEqual((await ask("client", "Your banker is at 786.555.4370.", { body: { context: "Banker: Lee, 786-555-4370" } })).blocked, []);
+      assert.deepEqual((await ask("client", "Ana does the books: 786-555-4370.", { field: { id: FIELD_IDS.books_contact, value: "Ana 7865554370" } })).blocked, []);
+      const old = { messages: [{ role: "user", content: "hi" }, { role: "assistant", content: "Call 786-555-4370." }, { role: "user", content: "what number?" }] };
+      assert.deepEqual((await ask("client", "It's 786-555-4370.", { body: old })).blocked, ["phone"]);
+    });
+    it("money, dates and ids are not phone numbers", async () => {
+      for (const t of ["You brought in $7,865,554,370.", "Due 2027-01-15, invoice 100-200-3000.", "Revenue was $7865554370."]) assert.deepEqual((await ask("client", t)).blocked, [], t);
+    });
+  });
   it("swaps an answer that breaks a rule for a safe hand-off", async () => {
     const { j } = await call(await passFor("lead"), { messages: [{ role: "user", content: "What rate?" }] }, "Rates start around 8% for you.");
     assert.deepEqual(j.blocked, ["rate"]);

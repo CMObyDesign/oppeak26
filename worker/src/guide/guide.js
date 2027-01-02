@@ -128,6 +128,38 @@ export function humanText(text) {
     .trim();
 }
 
+// ---- phone numbers ----
+// He once made up a number for the text line. A number may leave only if it's ours, or the person or their file
+// gave it. His own earlier turns don't count: a made-up number there would vouch for itself.
+const PHONE = /(?<![\w$.,-])(?:\+?1[ .-]?)?(?:\([2-9]\d{2}\)[ .-]?|[2-9]\d{2}[ .-]?)[2-9]\d{2}[ .-]?\d{4}(?![\w-]|[.,]\d)/g;
+const last10 = (v) => String(v).replace(/\D/g, "").slice(-10);
+
+/** The phone numbers in a text, as 10 digits. */
+export function phonesIn(text) {
+  return (String(text).match(PHONE) || []).map(last10);
+}
+
+/** A wrong number in the text line ("text CFO to ...") becomes ours; any other number stays, for the caller to check. */
+export function fixTextLine(text, known, ours) {
+  if (!ours) return String(text);
+  return String(text).replace(PHONE, (m, at, all) => {
+    if (known.has(last10(m))) return m;
+    const before = all.slice(0, at).split(/[.!?]\s|\n/).pop();
+    return /\btext(?:s|ing)?\b/i.test(before) && /\bCFO\b/.test(before) ? ours : m;
+  });
+}
+
+/** The line a partner gives someone, or "" when there is no number for it. */
+const textLine = (n, partnerNumber) => (n ? `Text CFO${partnerNumber ? ` ${partnerNumber}` : ""} to ${n} to get started with CFO by Design.` : "");
+
+/** What he may say about phone numbers: partners get the exact line, everyone else the team's ways to connect. */
+function phoneBlock(audience, n, partnerNumber) {
+  const rule = "Never write a phone number that isn't in this conversation or the context. Never guess one or leave a blank for one.";
+  return audience === "affiliate" && n
+    ? `THE TEXT LINE, word for word:\n"${textLine(n, partnerNumber)}"\nGive it exactly as written and add the text_line card so they can copy it. It is the only number for CFO by Design. ${rule}`
+    : `PHONE NUMBERS: you don't have one for CFO by Design. ${rule} To connect them with the team, offer a card.`;
+}
+
 // ---- cards ----
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export function splitCards(text, audience, open, extras = {}) {
@@ -176,11 +208,10 @@ export function splitCards(text, audience, open, extras = {}) {
       }
       if (t === "text_line") {
         const n = extras.textNumber;
-        const p = extras.partnerNumber ? ` ${extras.partnerNumber}` : "";
         return {
           type: t,
-          keyword: `CFO${p}`,
-          text: n ? `Text CFO${p} to ${n} to get started with CFO by Design.` : "",
+          keyword: `CFO${extras.partnerNumber ? ` ${extras.partnerNumber}` : ""}`,
+          text: textLine(n, extras.partnerNumber),
           ready: Boolean(n), // without a number the Back Office shows the referral form
         };
       }
@@ -267,9 +298,14 @@ export async function handleGuide(request, env, { checkPassword, fetchImpl = fet
   }
   const gaps = audience === "affiliate" ? [] : openGaps({ audience, profile, signals, hints: clean.hints, services: clean.services, answered: clean.answered });
 
+  const textNumber = env.CFO_TEXT_NUMBER || "";
+  const known = new Set(phonesIn([textNumber, clean.context, ...Object.values(profile).map((v) => String(v ?? "")), ...clean.messages.filter((m) => m.role === "user").map((m) => m.content)].join("\n")));
+  const madeUp = (t) => phonesIn(t).some((n) => !known.has(n));
+
   const system = [
     { type: "text", text: systemFor(audience) },
     { type: "text", text: `<context>\n${clean.context || "(nothing else about them yet)"}\n</context>`, cache_control: { type: "ephemeral" } },
+    { type: "text", text: phoneBlock(audience, textNumber, partnerNumber) },
     { type: "text", text: driversBlock(profile) },
     { type: "text", text: gapsBlock(gaps) },
   ];
@@ -286,10 +322,11 @@ export async function handleGuide(request, env, { checkPassword, fetchImpl = fet
   if (!res.ok) return json({ success: false, error: `Claude API ${res.status}` }, 502);
   const data = await res.json().catch(() => null);
   const raw = (data?.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n").trim();
-  let { answer, cards, asked } = splitCards(raw, audience, gaps, { textNumber: env.CFO_TEXT_NUMBER || "", partnerNumber });
-  answer = humanText(redactText(answer));
+  let { answer, cards, asked } = splitCards(raw, audience, gaps, { textNumber, partnerNumber });
+  cards = cards.filter((c) => c.type === "send_referral" || !Object.entries(c).some(([k, v]) => typeof v === "string" && !k.endsWith("_id") && madeUp(v)));
+  answer = fixTextLine(humanText(redactText(answer)), known, audience === "affiliate" ? textNumber : "");
   if (!answer) return json({ success: false, error: "Empty answer" }, 502);
-  const hits = neverHits(answer);
+  const hits = [...neverHits(answer), ...(madeUp(answer) ? ["phone"] : [])];
   if (hits.length) {
     // Never sent as written: a safe hand-off instead, and the reason is logged (not the text).
     console.log(JSON.stringify({ event: "guide_blocked", audience, reasons: hits }));
