@@ -139,25 +139,37 @@ export function phonesIn(text) {
   return (String(text).match(PHONE) || []).map(last10);
 }
 
-/** A wrong number in the text line ("text CFO to ...") becomes ours; any other number stays, for the caller to check. */
-export function fixTextLine(text, known, ours) {
+/**
+ * A wrong number in the text line ("text CFO to ...") becomes ours, the main number included: that one is for
+ * calls. Any other number stays, for the caller to check. `given` is what the person or their file gave.
+ */
+export function fixTextLine(text, given, ours) {
   if (!ours) return String(text);
   return String(text).replace(PHONE, (m, at, all) => {
-    if (known.has(last10(m))) return m;
-    const before = all.slice(0, at).split(/[.!?]\s|\n/).pop();
-    return /\btext(?:s|ing)?\b/i.test(before) && /\bCFO\b/.test(before) ? ours : m;
+    if (given.has(last10(m))) return m;
+    // The words since the last sentence or the last number, from the last "text" on.
+    const before = all.slice(0, at).split(/[.!?]\s|\n/).pop().split(PHONE).pop();
+    const verb = before.match(/\btext(?:s|ing)?\b(?![\s\S]*\btext(?:s|ing)?\b)[\s\S]*$/i)?.[0] ?? "";
+    // "Or call us at" switches to calling. "To reach the team at" and "to schedule a call at" say why to text.
+    const calling = /(?<!\b(?:a|the|your|phone) )\b(?:call|dial|ring)\b|(?<!\bto )\b(?:talk|speak|reach)\b/i.test(verb);
+    return /\bCFO\b/.test(verb) && !calling ? ours : m;
   });
 }
 
 /** The line a partner gives someone, or "" when there is no number for it. */
 const textLine = (n, partnerNumber) => (n ? `Text CFO${partnerNumber ? ` ${partnerNumber}` : ""} to ${n} to get started with CFO by Design.` : "");
 
-/** What he may say about phone numbers: partners get the exact line, everyone else the team's ways to connect. */
-function phoneBlock(audience, n, partnerNumber) {
-  const rule = "Never write a phone number that isn't in this conversation or the context. Never guess one or leave a blank for one.";
-  return audience === "affiliate" && n
-    ? `THE TEXT LINE, word for word:\n"${textLine(n, partnerNumber)}"\nGive it exactly as written and add the text_line card so they can copy it. It is the only number for CFO by Design. ${rule}`
-    : `PHONE NUMBERS: you don't have one for CFO by Design. ${rule} To connect them with the team, offer a card.`;
+/** What he may say about phone numbers: the main number for calls, and for partners the exact text line. */
+function phoneBlock(audience, n, main, partnerNumber) {
+  const lines = ["PHONE NUMBERS"];
+  lines.push(main
+    ? `CFO by Design's main number is ${main}, for calls. Give it when someone wants to call; a booked call is still the best way to get time with the team.`
+    : "You don't have a number to call CFO by Design. To connect them with the team, offer a card.");
+  if (audience === "affiliate" && n) {
+    lines.push(`The text line, word for word: "${textLine(n, partnerNumber)}"\nGive it exactly as written, with the text_line card so they can copy it, only when they ask how someone can text or it is plainly the next step. Don't add it to other answers.`);
+  }
+  lines.push("Never write a phone number that isn't here, in this conversation or in the context. Never guess one or leave a blank for one.");
+  return lines.join("\n");
 }
 
 // ---- cards ----
@@ -299,13 +311,16 @@ export async function handleGuide(request, env, { checkPassword, fetchImpl = fet
   const gaps = audience === "affiliate" ? [] : openGaps({ audience, profile, signals, hints: clean.hints, services: clean.services, answered: clean.answered });
 
   const textNumber = env.CFO_TEXT_NUMBER || "";
-  const known = new Set(phonesIn([textNumber, clean.context, ...Object.values(profile).map((v) => String(v ?? "")), ...clean.messages.filter((m) => m.role === "user").map((m) => m.content)].join("\n")));
+  const mainNumber = env.CFO_MAIN_NUMBER || "";
+  const given = new Set(phonesIn([clean.context, ...Object.values(profile).map((v) => String(v ?? "")), ...clean.messages.filter((m) => m.role === "user").map((m) => m.content)].join("\n")));
+  const theirs = new Set([...given].filter((n) => !phonesIn(mainNumber).includes(n))); // asking about the main number doesn't make it one to text
+  const known = new Set([...given, ...phonesIn(`${textNumber}\n${mainNumber}`)]);
   const madeUp = (t) => phonesIn(t).some((n) => !known.has(n));
 
   const system = [
     { type: "text", text: systemFor(audience) },
     { type: "text", text: `<context>\n${clean.context || "(nothing else about them yet)"}\n</context>`, cache_control: { type: "ephemeral" } },
-    { type: "text", text: phoneBlock(audience, textNumber, partnerNumber) },
+    { type: "text", text: phoneBlock(audience, textNumber, mainNumber, partnerNumber) },
     { type: "text", text: driversBlock(profile) },
     { type: "text", text: gapsBlock(gaps) },
   ];
@@ -324,7 +339,7 @@ export async function handleGuide(request, env, { checkPassword, fetchImpl = fet
   const raw = (data?.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n").trim();
   let { answer, cards, asked } = splitCards(raw, audience, gaps, { textNumber, partnerNumber });
   cards = cards.filter((c) => c.type === "send_referral" || !Object.entries(c).some(([k, v]) => typeof v === "string" && !k.endsWith("_id") && madeUp(v)));
-  answer = fixTextLine(humanText(redactText(answer)), known, audience === "affiliate" ? textNumber : "");
+  answer = fixTextLine(humanText(redactText(answer)), theirs, audience === "affiliate" ? textNumber : "");
   if (!answer) return json({ success: false, error: "Empty answer" }, 502);
   const hits = [...neverHits(answer), ...(madeUp(answer) ? ["phone"] : [])];
   if (hits.length) {

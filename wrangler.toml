@@ -19,6 +19,8 @@ keep_vars = true
 GHL_LOCATION_ID = "oLIENQCtGnt9U6gfLhE5"
 # The public text line (Liz, Jan 1 2027). People text CFO to it to opt in; partners' text line uses it.
 CFO_TEXT_NUMBER = "(352) 717-9635"
+# The main business phone (HighLevel sub-account phone; Liz, Jan 1 2027). Solomon gives it to people who want to call.
+CFO_MAIN_NUMBER = "(888) 833-8864"
 BOOKING_LINK_47 = "https://my.cfobydesign.com/widget/booking/D3yNZNFtqIYsChkOgQc9"
 # Booking link used on the marketing audit ("Book a 30-minute call with a human"
 # CTA). Separate from BOOKING_LINK_47 because the audit funnel warms leads via
